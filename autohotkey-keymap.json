@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "layout": "jis",
+  "layers": [
+    {
+      "name": "base",
+      "triggerKey": "",
+      "triggerMode": "base",
+      "note": "常時有効"
+    },
+    {
+      "name": "nav",
+      "triggerKey": "muhenkan",
+      "triggerMode": "hold",
+      "note": "矢印操作など"
+    }
+  ],
+  "mappings": {
+    "1:h": {
+      "type": "remap",
+      "to": "left"
+    },
+    "1:j": {
+      "type": "remap",
+      "to": "down"
+    },
+    "1:k": {
+      "type": "remap",
+      "to": "up"
+    },
+    "1:l": {
+      "type": "remap",
+      "to": "rght"
+    },
+    "1:n": {
+      "type": "remap",
+      "to": "bspc"
+    },
+    "1:m": {
+      "type": "remap",
+      "to": "del"
+    },
+    "0:katakana": {
+      "type": "remap",
+      "to": "muhenkan"
+    },
+    "0:henkan": {
+      "type": "remap",
+      "to": "ret"
+    },
+    "1:katakana": {
+      "type": "remap",
+      "to": "henkan"
+    }
+  },
+  "hotkeys": [
+    {
+      "mods": [
+        "ctrl"
+      ],
+      "key": "[",
+      "action": {
+        "type": "macro",
+        "seq": "esc / muhenkan"
+      }
+    }
+  ]
+}

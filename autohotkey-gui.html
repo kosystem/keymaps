@@ -1,0 +1,1384 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AutoHotkey キーマップ GUI</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #0d1117;
+  --bg2: #151b23;
+  --bg3: #1b2530;
+  --bg4: #253342;
+  --panel: rgba(21, 27, 35, .96);
+  --border: #314051;
+  --border2: #43556a;
+  --text: #e4ecf4;
+  --text2: #9eb0c1;
+  --text3: #6e7f92;
+  --accent: #64d2ff;
+  --accent2: #1178b7;
+  --green: #56d488;
+  --green-bg: #10281c;
+  --green-bd: #24553c;
+  --amber: #f2b746;
+  --amber-bg: #32240d;
+  --amber-bd: #75511a;
+  --red: #ff7a7a;
+  --red-bg: #341515;
+  --red-bd: #6f2c2c;
+  --key-bg: #16202a;
+  --key-sel: #14394b;
+  --key-map: #163022;
+  --radius: 8px;
+  --radius-lg: 14px;
+  --shadow: 0 14px 48px rgba(0, 0, 0, .32);
+  --font-body: 'Bahnschrift', 'Yu Gothic UI', 'Meiryo', sans-serif;
+  --font-mono: 'Cascadia Code', 'Consolas', monospace;
+}
+
+html { font-size: 14px; }
+body {
+  min-height: 100vh;
+  font-family: var(--font-body);
+  color: var(--text);
+  background:
+    radial-gradient(circle at top left, rgba(100, 210, 255, .12), transparent 28%),
+    radial-gradient(circle at bottom right, rgba(86, 212, 136, .09), transparent 26%),
+    linear-gradient(180deg, #091017 0%, #0d1117 45%, #10151d 100%);
+}
+
+.app-shell { max-width: 1360px; margin: 0 auto; padding: 1.2rem 1.2rem 2rem; }
+.app-header {
+  display: flex;
+  align-items: flex-end;
+  gap: 1rem;
+  padding: 1.2rem 1.4rem 1rem;
+  margin-bottom: 1rem;
+  border: 1px solid rgba(67, 85, 106, .5);
+  border-radius: 18px;
+  background: linear-gradient(135deg, rgba(21, 27, 35, .98), rgba(14, 22, 30, .94));
+  box-shadow: var(--shadow);
+}
+.app-title {
+  font-size: 1.18rem;
+  font-weight: 700;
+  letter-spacing: .06em;
+  color: var(--accent);
+}
+.app-title span { color: var(--text2); font-size: .84rem; font-weight: 400; margin-left: .5rem; }
+.header-meta { margin-left: auto; display: flex; gap: .5rem; flex-wrap: wrap; justify-content: flex-end; }
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  padding: .3rem .65rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: rgba(27, 37, 48, .85);
+  color: var(--text2);
+  font-size: .74rem;
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-bottom: 1rem;
+  border-bottom: 1px solid rgba(67, 85, 106, .42);
+}
+.tab {
+  padding: .6rem 1rem;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--text2);
+  font-family: inherit;
+  font-size: .83rem;
+  cursor: pointer;
+  transition: color .15s, border-color .15s, background .15s;
+}
+.tab:hover { color: var(--text); background: rgba(27, 37, 48, .45); }
+.tab.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+
+.panel {
+  background: var(--panel);
+  border: 1px solid rgba(67, 85, 106, .48);
+  border-radius: var(--radius-lg);
+  padding: 1rem;
+  margin-bottom: 1rem;
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(12px);
+}
+.panel-title {
+  margin-bottom: .8rem;
+  font-size: .78rem;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--text2);
+}
+
+.two-col { display: grid; grid-template-columns: minmax(520px, 1.2fr) minmax(300px, .8fr); gap: 1rem; }
+.three-col { display: grid; grid-template-columns: repeat(3, 1fr); gap: .8rem; }
+@media (max-width: 980px) {
+  .two-col, .three-col { grid-template-columns: 1fr; }
+}
+
+.toolbar, .flex-row { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.flex-end { display: flex; justify-content: flex-end; gap: .6rem; flex-wrap: wrap; margin-top: .8rem; }
+
+.btn {
+  padding: .45rem .9rem;
+  border: 1px solid var(--border2);
+  border-radius: var(--radius);
+  background: var(--bg3);
+  color: var(--text);
+  font-family: inherit;
+  font-size: .8rem;
+  cursor: pointer;
+  transition: background .15s, border-color .15s, transform .15s;
+}
+.btn:hover { background: var(--bg4); border-color: var(--accent); transform: translateY(-1px); }
+.btn-primary { background: linear-gradient(180deg, #138dcb, #0f6fa3); border-color: #4bc7ff; color: #fff; }
+.btn-primary:hover { background: linear-gradient(180deg, #1aa4ea, #138dcb); }
+.btn-green { background: var(--green-bg); border-color: var(--green-bd); color: var(--green); }
+.btn-danger { color: var(--red); border-color: var(--red-bd); }
+.btn-sm { padding: .22rem .55rem; font-size: .74rem; }
+
+.form-row { display: flex; flex-direction: column; gap: .32rem; margin-bottom: .85rem; }
+.form-row label, .field-label { font-size: .75rem; color: var(--text2); }
+.form-row select,
+.form-row input[type=text],
+.form-row input[type=number],
+.form-row textarea,
+.data-textarea,
+.inline-input {
+  width: 100%;
+  padding: .48rem .68rem;
+  border: 1px solid var(--border2);
+  border-radius: var(--radius);
+  background: var(--bg3);
+  color: var(--text);
+  font-family: inherit;
+  font-size: .82rem;
+  outline: none;
+  transition: border-color .15s, background .15s;
+}
+.form-row textarea, .data-textarea { min-height: 110px; resize: vertical; line-height: 1.6; font-family: var(--font-mono); }
+.form-row select:focus,
+.form-row input:focus,
+.form-row textarea:focus,
+.data-textarea:focus,
+.inline-input:focus { border-color: var(--accent); background: #1c2935; }
+.hint { font-size: .72rem; color: var(--text3); line-height: 1.65; }
+
+.kbd-wrap { overflow-x: auto; padding-bottom: .5rem; margin-bottom: .9rem; }
+.kbd-grid { display: inline-flex; flex-direction: column; gap: 3px; user-select: none; }
+.kbd-row { display: flex; gap: 3px; }
+.key {
+  min-width: 36px;
+  height: 40px;
+  padding: 0 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border2);
+  border-radius: 6px;
+  background: var(--key-bg);
+  cursor: pointer;
+  transition: background .12s, border-color .12s, transform .12s;
+  white-space: nowrap;
+}
+.key:hover { background: var(--bg4); border-color: var(--accent); transform: translateY(-1px); }
+.key.selected { border: 2px solid var(--accent); background: var(--key-sel); }
+.key.mapped { background: var(--key-map); border-color: var(--green-bd); }
+.key-top { font-size: 9px; line-height: 1.05; color: var(--text3); }
+.key-main { font-size: 10.5px; line-height: 1.18; font-weight: 600; }
+.key-sub { font-size: 8.4px; line-height: 1; color: var(--green); margin-top: 1px; }
+.key.w15 { min-width: 54px; }
+.key.w175 { min-width: 63px; }
+.key.w2 { min-width: 72px; }
+.key.w225 { min-width: 81px; }
+.key.w25 { min-width: 90px; }
+.key.w275 { min-width: 99px; }
+.key.w3 { min-width: 108px; }
+.key.w5 { min-width: 180px; }
+.key.w55 { min-width: 198px; }
+
+.layer-chip {
+  padding: .26rem .72rem;
+  border-radius: 999px;
+  border: 1px solid var(--border2);
+  background: var(--bg3);
+  color: var(--text2);
+  font-size: .75rem;
+  cursor: pointer;
+  transition: background .15s, border-color .15s;
+}
+.layer-chip:hover { background: var(--bg4); }
+.layer-chip.active { background: #0f3343; border-color: var(--accent); color: var(--accent); font-weight: 600; }
+
+.mapping-list, .info-list { display: flex; flex-direction: column; gap: .5rem; }
+.mapping-item, .info-item {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  flex-wrap: wrap;
+  padding: .55rem .7rem;
+  border: 1px solid rgba(67, 85, 106, .4);
+  border-radius: var(--radius);
+  background: rgba(27, 37, 48, .8);
+}
+.mapping-del {
+  margin-left: auto;
+  background: none;
+  border: none;
+  color: var(--text3);
+  cursor: pointer;
+  font-size: 1.1rem;
+}
+.mapping-del:hover { color: var(--red); }
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: .14rem .52rem;
+  border-radius: 999px;
+  border: 1px solid rgba(67, 85, 106, .55);
+  background: rgba(21, 42, 61, .95);
+  color: #88ccff;
+  font-size: .7rem;
+  font-weight: 700;
+}
+.badge-green { background: var(--green-bg); color: var(--green); border-color: var(--green-bd); }
+.badge-amber { background: var(--amber-bg); color: var(--amber); border-color: var(--amber-bd); }
+
+.rule-table, .layer-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .8rem;
+}
+.rule-table th, .layer-table th {
+  padding: .48rem .56rem;
+  text-align: left;
+  color: var(--text2);
+  background: rgba(27, 37, 48, .88);
+  border-bottom: 1px solid rgba(67, 85, 106, .4);
+}
+.rule-table td, .layer-table td {
+  padding: .45rem .56rem;
+  border-bottom: 1px solid rgba(67, 85, 106, .28);
+  vertical-align: top;
+}
+.rule-table tr:last-child td, .layer-table tr:last-child td { border-bottom: none; }
+
+.mod-grid { display: grid; grid-template-columns: repeat(4, auto); gap: .35rem .55rem; }
+.check { display: inline-flex; align-items: center; gap: .28rem; color: var(--text2); font-size: .75rem; }
+
+.code-block {
+  background: #091017;
+  border: 1px solid rgba(67, 85, 106, .4);
+  border-radius: var(--radius);
+  padding: .9rem;
+  font-family: var(--font-mono);
+  font-size: .77rem;
+  line-height: 1.75;
+  white-space: pre;
+  overflow: auto;
+  max-height: 420px;
+  color: #c0e6ff;
+}
+
+.drop-zone {
+  border: 1.5px dashed var(--border2);
+  border-radius: var(--radius-lg);
+  padding: 1.6rem;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color .18s, background .18s;
+  margin-bottom: .9rem;
+}
+.drop-zone:hover, .drop-zone.drag-over { background: rgba(17, 57, 78, .2); border-color: var(--accent); }
+
+.alert {
+  display: none;
+  margin-bottom: .9rem;
+  padding: .65rem .85rem;
+  border-radius: var(--radius);
+  font-size: .8rem;
+}
+.alert-success { display: block; background: var(--green-bg); border: 1px solid var(--green-bd); color: var(--green); }
+.alert-warn { display: block; background: var(--amber-bg); border: 1px solid var(--amber-bd); color: var(--amber); }
+.alert-error { display: block; background: var(--red-bg); border: 1px solid var(--red-bd); color: var(--red); }
+
+.stack { display: flex; flex-direction: column; gap: .75rem; }
+.muted { color: var(--text3); }
+.section-note { font-size: .78rem; color: var(--text2); line-height: 1.8; }
+.hidden { display: none !important; }
+
+::-webkit-scrollbar { width: 7px; height: 7px; }
+::-webkit-scrollbar-thumb { background: #3e5268; border-radius: 999px; }
+::-webkit-scrollbar-track { background: #0b1219; }
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <header class="app-header">
+    <div>
+      <div class="app-title">AutoHotkey GUI <span>Windows キーマップ / ホットキー設計ツール</span></div>
+      <div class="section-note">AutoHotkey v2 向けの .ahk と WebUI 状態 JSON を同時に生成します。</div>
+    </div>
+    <div class="header-meta">
+      <div class="pill">Target: AutoHotkey v2</div>
+      <div class="pill">JIS / US レイアウト対応</div>
+      <div class="pill">JSON Save / Load</div>
+    </div>
+  </header>
+
+  <div class="tabs">
+    <button class="tab active" onclick="showTab('layout')">⌨ レイアウト</button>
+    <button class="tab" onclick="showTab('hotkeys')">⚡ ホットキー</button>
+    <button class="tab" onclick="showTab('layers')">🪜 レイヤー</button>
+    <button class="tab" onclick="showTab('data')">🗂 データ</button>
+    <button class="tab" onclick="showTab('export')">💾 出力</button>
+  </div>
+
+  <div id="tab-layout">
+    <div id="layout-alert" class="alert"></div>
+    <div class="two-col">
+      <div class="panel">
+        <div class="toolbar" style="margin-bottom:.9rem">
+          <span class="field-label">レイアウト:</span>
+          <button class="btn btn-sm" id="btn-jis" onclick="switchLayout('jis')">日本語 (JIS)</button>
+          <button class="btn btn-sm" id="btn-us" onclick="switchLayout('us')">英語 (US)</button>
+          <span class="field-label" style="margin-left:.6rem">編集中レイヤー:</span>
+          <div id="layer-chips" class="toolbar"></div>
+        </div>
+
+        <div class="kbd-wrap">
+          <div class="kbd-grid" id="keyboard"></div>
+        </div>
+
+        <div class="panel" style="margin:0;box-shadow:none;background:rgba(10,16,23,.32)">
+          <div class="panel-title">キー設定 <span id="selected-key-label" style="color:var(--text);font-weight:400;text-transform:none;letter-spacing:0"></span></div>
+          <div id="no-selection" class="muted" style="font-size:.82rem;padding:.5rem 0">キーをクリックして動作を設定してください。</div>
+          <div id="key-editor" class="hidden">
+            <div class="form-row">
+              <label>動作タイプ</label>
+              <select id="action-type" onchange="onActionTypeChange()">
+                <option value="remap">リマップ</option>
+                <option value="tap-hold">長押し / 単押し</option>
+                <option value="macro">マクロ (Send文字列)</option>
+                <option value="ime">IME 操作</option>
+              </select>
+            </div>
+
+            <div id="params-remap">
+              <div class="form-row">
+                <label>出力キー</label>
+                <select id="remap-to"></select>
+              </div>
+            </div>
+
+            <div id="params-tap-hold" class="hidden">
+              <div class="three-col">
+                <div class="form-row">
+                  <label>単押し</label>
+                  <select id="th-tap"></select>
+                </div>
+                <div class="form-row">
+                  <label>長押し</label>
+                  <select id="th-hold"></select>
+                </div>
+                <div class="form-row">
+                  <label>判定時間 (ms)</label>
+                  <input type="number" id="th-timeout" value="200" min="60" max="1200" step="10">
+                </div>
+              </div>
+              <div class="hint">長押しは AutoHotkey の <code>KeyWait</code> ベースで生成します。修飾キー長押し向けです。</div>
+            </div>
+
+            <div id="params-macro" class="hidden">
+              <div class="form-row">
+                <label>Send 文字列</label>
+                <input type="text" id="macro-seq" placeholder="例: ^c  /  {Volume_Up}  /  Hello{Enter}">
+              </div>
+              <div class="hint">AutoHotkey v2 の <code>Send</code> にそのまま渡す文字列です。</div>
+            </div>
+
+            <div id="params-ime" class="hidden">
+              <div class="form-row">
+                <label>IME 動作</label>
+                <select id="ime-mode">
+                  <option value="on">IME ON</option>
+                  <option value="off">IME OFF</option>
+                  <option value="toggle">IME Toggle</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="flex-end">
+              <button class="btn btn-danger" onclick="clearMapping()">削除</button>
+              <button class="btn btn-primary" onclick="applyMapping()">適用</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="stack">
+        <div class="panel">
+          <div class="panel-title">プリセット</div>
+          <div class="stack">
+            <div>
+              <div class="section-note">よく使う AHK 構成をワンクリックで追加します。</div>
+              <div class="toolbar" style="margin-top:.7rem">
+                <button class="btn btn-green" onclick="applyPresetCapsCtrl()">CapsLock → Esc / Ctrl</button>
+                <button class="btn btn-green" onclick="applyPresetIme()">IME プリセット</button>
+                <button class="btn btn-green" onclick="applyPresetNav()">Nav レイヤー</button>
+              </div>
+            </div>
+            <div class="info-list">
+              <div class="info-item"><span class="badge">Layer</span><span>非ベースレイヤーは <code>#HotIf ActiveLayer = &quot;name&quot;</code> で生成します。</span></div>
+              <div class="info-item"><span class="badge badge-green">IME</span><span>IME 制御は <code>imm32.dll</code> を使う補助関数で出力します。</span></div>
+              <div class="info-item"><span class="badge badge-amber">Note</span><span>同じキーをベースマップとレイヤートリガーで兼用すると、トリガーが優先されます。</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-title">現在レイヤーのマッピング</div>
+          <div id="current-layer-mappings" class="mapping-list"></div>
+          <div id="current-layer-empty" class="muted" style="font-size:.8rem">このレイヤーにはマッピングがありません。</div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-title">凡例</div>
+          <div class="info-list">
+            <div class="info-item"><div style="width:28px;height:18px;border:1px solid var(--border2);border-radius:4px;background:var(--key-bg)"></div><span>未設定</span></div>
+            <div class="info-item"><div style="width:28px;height:18px;border:2px solid var(--accent);border-radius:4px;background:var(--key-sel)"></div><span>選択中</span></div>
+            <div class="info-item"><div style="width:28px;height:18px;border:1px solid var(--green-bd);border-radius:4px;background:var(--key-map)"></div><span>マッピング済み</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="tab-hotkeys" class="hidden">
+    <div class="panel">
+      <div class="panel-title">ホットキー一覧</div>
+      <div class="section-note" style="margin-bottom:.8rem">物理キーマップとは別に、Ctrl+J のような修飾キー付きホットキーを定義します。</div>
+      <table class="rule-table">
+        <thead>
+          <tr>
+            <th style="width:180px">修飾キー</th>
+            <th style="width:150px">キー</th>
+            <th style="width:150px">動作</th>
+            <th>設定</th>
+            <th style="width:44px"></th>
+          </tr>
+        </thead>
+        <tbody id="hotkey-tbody"></tbody>
+      </table>
+      <div id="hotkey-empty" class="muted" style="padding:.8rem 0;font-size:.8rem">ホットキーはまだありません。</div>
+      <div class="flex-end">
+        <button class="btn btn-primary" onclick="addHotkeyRule()">+ ホットキーを追加</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="tab-layers" class="hidden">
+    <div id="layers-alert" class="alert"></div>
+    <div class="panel">
+      <div class="panel-title">レイヤー設定</div>
+      <div class="section-note" style="margin-bottom:.8rem">ベース以外のレイヤーは、トリガーキーを押している間またはトグル中にだけ有効になります。</div>
+      <table class="layer-table">
+        <thead>
+          <tr>
+            <th style="width:160px">レイヤー名</th>
+            <th style="width:180px">トリガーキー</th>
+            <th style="width:160px">モード</th>
+            <th>補足</th>
+            <th style="width:44px"></th>
+          </tr>
+        </thead>
+        <tbody id="layer-tbody"></tbody>
+      </table>
+      <div class="flex-end">
+        <button class="btn btn-primary" onclick="addLayer()">+ レイヤー追加</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="tab-data" class="hidden">
+    <div id="data-alert" class="alert"></div>
+    <div class="two-col">
+      <div class="panel">
+        <div class="panel-title">状態を JSON で保存</div>
+        <textarea id="json-output" class="data-textarea" spellcheck="false"></textarea>
+        <div class="flex-end">
+          <button class="btn" onclick="refreshJsonOutput()">更新</button>
+          <button class="btn" onclick="copyJson()">コピー</button>
+          <button class="btn btn-primary" onclick="downloadJson()">ダウンロード (.json)</button>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">JSON を読み込む</div>
+        <div class="drop-zone" id="json-drop-zone"
+          onclick="document.getElementById('json-file-input').click()"
+          ondragover="event.preventDefault();this.classList.add('drag-over')"
+          ondragleave="this.classList.remove('drag-over')"
+          ondrop="onJsonDrop(event)">
+          <div style="font-size:2rem">🗂</div>
+          <div style="margin-top:.4rem">JSON ファイルをドロップ、またはクリックして選択</div>
+        </div>
+        <input type="file" id="json-file-input" accept=".json,application/json" class="hidden" onchange="onJsonFileSelect(event)">
+        <div class="form-row">
+          <label>直接貼り付け</label>
+          <textarea id="json-input" class="data-textarea" spellcheck="false" placeholder="{&#10;  &quot;version&quot;: 1,&#10;  ...&#10;}"></textarea>
+        </div>
+        <div class="flex-end">
+          <button class="btn btn-primary" onclick="importFromJsonText()">読み込む</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="tab-export" class="hidden">
+    <div id="export-alert" class="alert"></div>
+    <div class="panel">
+      <div class="panel-title">AutoHotkey v2 スクリプト (.ahk)</div>
+      <div id="export-code" class="code-block"></div>
+      <div class="flex-end">
+        <button class="btn" onclick="copyAhk()">コピー</button>
+        <button class="btn btn-primary" onclick="downloadAhk()">ダウンロード (.ahk)</button>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">生成ポリシー</div>
+      <div class="info-list">
+        <div class="info-item"><span class="badge">Base</span><span>ベースレイヤーのキー割り当ては通常ホットキーとして生成します。</span></div>
+        <div class="info-item"><span class="badge">Layers</span><span>レイヤーは <code>ActiveLayer</code> 変数と <code>#HotIf</code> 条件で生成します。</span></div>
+        <div class="info-item"><span class="badge">Tap/Hold</span><span>長押し / 単押しは補助関数 <code>HandleTapHold</code> を経由します。</span></div>
+        <div class="info-item"><span class="badge badge-green">JSON</span><span>同じ状態を JSON として保存しておくと、後から WebUI に戻せます。</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const LAYOUTS = {
+  jis: [
+    [
+      { l: '半/全', k: 'grv' },
+      { l: '1', t: 'ぬ', k: '1' }, { l: '2', t: 'ふ', k: '2' }, { l: '3', t: 'あ', k: '3' },
+      { l: '4', t: 'う', k: '4' }, { l: '5', t: 'え', k: '5' }, { l: '6', t: 'お', k: '6' },
+      { l: '7', t: 'や', k: '7' }, { l: '8', t: 'ゆ', k: '8' }, { l: '9', t: 'よ', k: '9' },
+      { l: '0', t: 'わ', k: '0' }, { l: '-', t: 'ほ', k: '-' }, { l: '^', t: 'へ', k: '=' },
+      { l: '¥', t: 'ー', k: '¥' }, { l: 'Bksp', k: 'bspc', c: 'w175' }
+    ],
+    [
+      { l: 'Tab', k: 'tab', c: 'w15' },
+      { l: 'Q', t: 'た', k: 'q' }, { l: 'W', t: 'て', k: 'w' }, { l: 'E', t: 'い', k: 'e' },
+      { l: 'R', t: 'す', k: 'r' }, { l: 'T', t: 'か', k: 't' }, { l: 'Y', t: 'ん', k: 'y' },
+      { l: 'U', t: 'な', k: 'u' }, { l: 'I', t: 'に', k: 'i' }, { l: 'O', t: 'ら', k: 'o' },
+      { l: 'P', t: 'せ', k: 'p' }, { l: '@', t: '゛', k: '[' }, { l: '[', t: '゜', k: ']' },
+      { l: 'Enter', k: 'ret', c: 'w25' }
+    ],
+    [
+      { l: 'Caps', k: 'caps', c: 'w175' },
+      { l: 'A', t: 'ち', k: 'a' }, { l: 'S', t: 'と', k: 's' }, { l: 'D', t: 'し', k: 'd' },
+      { l: 'F', t: 'は', k: 'f' }, { l: 'G', t: 'き', k: 'g' }, { l: 'H', t: 'く', k: 'h' },
+      { l: 'J', t: 'ま', k: 'j' }, { l: 'K', t: 'の', k: 'k' }, { l: 'L', t: 'り', k: 'l' },
+      { l: ';', t: 'れ', k: ';' }, { l: ':', t: 'け', k: "'" }, { l: ']', t: 'む', k: '\\' }
+    ],
+    [
+      { l: 'Shift', k: 'lsft', c: 'w225' },
+      { l: 'Z', t: 'つ', k: 'z' }, { l: 'X', t: 'さ', k: 'x' }, { l: 'C', t: 'そ', k: 'c' },
+      { l: 'V', t: 'ひ', k: 'v' }, { l: 'B', t: 'こ', k: 'b' }, { l: 'N', t: 'み', k: 'n' },
+      { l: 'M', t: 'も', k: 'm' }, { l: '<', t: 'ね', k: ',' }, { l: '>', t: 'る', k: '.' },
+      { l: '?', t: 'め', k: '/' }, { l: '_', t: 'ろ', k: 'ro' }, { l: 'Shift', k: 'rsft', c: 'w175' }
+    ],
+    [
+      { l: 'Ctrl', k: 'lctl', c: 'w15' }, { l: 'Win', k: 'lmet' }, { l: 'Alt', k: 'lalt', c: 'w15' },
+      { l: '無変換', k: 'muhenkan', c: 'w15' }, { l: 'Space', k: 'spc', c: 'w5' },
+      { l: '変換', k: 'henkan', c: 'w15' }, { l: 'かな', k: 'katakana', c: 'w15' },
+      { l: 'Alt', k: 'ralt' }, { l: 'Win', k: 'rmet' }, { l: 'Menu', k: 'comp' }, { l: 'Ctrl', k: 'rctl', c: 'w15' }
+    ]
+  ],
+  us: [
+    [
+      { l: '`', k: 'grv' },
+      { l: '1', k: '1' }, { l: '2', k: '2' }, { l: '3', k: '3' }, { l: '4', k: '4' },
+      { l: '5', k: '5' }, { l: '6', k: '6' }, { l: '7', k: '7' }, { l: '8', k: '8' },
+      { l: '9', k: '9' }, { l: '0', k: '0' }, { l: '-', k: '-' }, { l: '=', k: '=' },
+      { l: 'Bksp', k: 'bspc', c: 'w2' }
+    ],
+    [
+      { l: 'Tab', k: 'tab', c: 'w15' },
+      { l: 'Q', k: 'q' }, { l: 'W', k: 'w' }, { l: 'E', k: 'e' }, { l: 'R', k: 'r' },
+      { l: 'T', k: 't' }, { l: 'Y', k: 'y' }, { l: 'U', k: 'u' }, { l: 'I', k: 'i' },
+      { l: 'O', k: 'o' }, { l: 'P', k: 'p' }, { l: '[', k: '[' }, { l: ']', k: ']' },
+      { l: '\\', k: '\\', c: 'w15' }
+    ],
+    [
+      { l: 'Caps', k: 'caps', c: 'w225' },
+      { l: 'A', k: 'a' }, { l: 'S', k: 's' }, { l: 'D', k: 'd' }, { l: 'F', k: 'f' },
+      { l: 'G', k: 'g' }, { l: 'H', k: 'h' }, { l: 'J', k: 'j' }, { l: 'K', k: 'k' },
+      { l: 'L', k: 'l' }, { l: ';', k: ';' }, { l: "'", k: "'" },
+      { l: 'Enter', k: 'ret', c: 'w275' }
+    ],
+    [
+      { l: 'Shift', k: 'lsft', c: 'w275' },
+      { l: 'Z', k: 'z' }, { l: 'X', k: 'x' }, { l: 'C', k: 'c' }, { l: 'V', k: 'v' },
+      { l: 'B', k: 'b' }, { l: 'N', k: 'n' }, { l: 'M', k: 'm' }, { l: ',', k: ',' },
+      { l: '.', k: '.' }, { l: '/', k: '/' }, { l: 'Shift', k: 'rsft', c: 'w225' }
+    ],
+    [
+      { l: 'Ctrl', k: 'lctl', c: 'w15' }, { l: 'Win', k: 'lmet' }, { l: 'Alt', k: 'lalt', c: 'w15' },
+      { l: 'Space', k: 'spc', c: 'w55' },
+      { l: 'Alt', k: 'ralt', c: 'w15' }, { l: 'Win', k: 'rmet' }, { l: 'Menu', k: 'comp' }, { l: 'Ctrl', k: 'rctl', c: 'w15' }
+    ]
+  ]
+};
+
+const BASE_KEYS = {
+  esc: { label: 'Esc', hotkey: 'Escape', send: 'Escape' },
+  ret: { label: 'Enter', hotkey: 'Enter', send: 'Enter' },
+  bspc: { label: 'Backspace', hotkey: 'Backspace', send: 'Backspace' },
+  del: { label: 'Delete', hotkey: 'Delete', send: 'Delete' },
+  tab: { label: 'Tab', hotkey: 'Tab', send: 'Tab' },
+  spc: { label: 'Space', hotkey: 'Space', send: 'Space' },
+  ins: { label: 'Insert', hotkey: 'Insert', send: 'Insert' },
+  caps: { label: 'CapsLock', hotkey: 'CapsLock', send: 'CapsLock' },
+  lctl: { label: 'LCtrl', hotkey: 'LCtrl', send: 'LCtrl' },
+  rctl: { label: 'RCtrl', hotkey: 'RCtrl', send: 'RCtrl' },
+  lsft: { label: 'LShift', hotkey: 'LShift', send: 'LShift' },
+  rsft: { label: 'RShift', hotkey: 'RShift', send: 'RShift' },
+  lalt: { label: 'LAlt', hotkey: 'LAlt', send: 'LAlt' },
+  ralt: { label: 'RAlt', hotkey: 'RAlt', send: 'RAlt' },
+  lmet: { label: 'LWin', hotkey: 'LWin', send: 'LWin' },
+  rmet: { label: 'RWin', hotkey: 'RWin', send: 'RWin' },
+  comp: { label: 'AppsKey', hotkey: 'AppsKey', send: 'AppsKey' },
+  left: { label: 'Left', hotkey: 'Left', send: 'Left' },
+  rght: { label: 'Right', hotkey: 'Right', send: 'Right' },
+  up: { label: 'Up', hotkey: 'Up', send: 'Up' },
+  down: { label: 'Down', hotkey: 'Down', send: 'Down' },
+  home: { label: 'Home', hotkey: 'Home', send: 'Home' },
+  end: { label: 'End', hotkey: 'End', send: 'End' },
+  pgup: { label: 'PgUp', hotkey: 'PgUp', send: 'PgUp' },
+  pgdn: { label: 'PgDn', hotkey: 'PgDn', send: 'PgDn' },
+  grv: { label: '` / 半角/全角', hotkey: 'SC029', send: 'SC029' },
+  '-': { label: '-', hotkey: 'SC00C', send: 'SC00C' },
+  '=': { label: '= / ^', hotkey: 'SC00D', send: 'SC00D' },
+  '[': { label: '[ / @', hotkey: 'SC01A', send: 'SC01A' },
+  ']': { label: ']', hotkey: 'SC01B', send: 'SC01B' },
+  '\\': { label: '\\', hotkey: 'SC02B', send: 'SC02B' },
+  ';': { label: ';', hotkey: 'SC027', send: 'SC027' },
+  "'": { label: "'", hotkey: 'SC028', send: 'SC028' },
+  ',': { label: ',', hotkey: 'SC033', send: 'SC033' },
+  '.': { label: '.', hotkey: 'SC034', send: 'SC034' },
+  '/': { label: '/', hotkey: 'SC035', send: 'SC035' },
+  '¥': { label: '¥', hotkey: 'SC07D', send: 'SC07D' },
+  ro: { label: 'ro', hotkey: 'SC073', send: 'SC073' },
+  muhenkan: { label: 'Muhenkan', hotkey: 'SC07B', send: 'SC07B' },
+  henkan: { label: 'Henkan', hotkey: 'SC079', send: 'SC079' },
+  katakana: { label: 'Katakana/Hiragana', hotkey: 'SC070', send: 'SC070' }
+};
+
+for (const n of '1234567890') BASE_KEYS[n] = { label: n, hotkey: n, send: n };
+for (const ch of 'abcdefghijklmnopqrstuvwxyz') BASE_KEYS[ch] = { label: ch.toUpperCase(), hotkey: ch, send: ch };
+for (let i = 1; i <= 24; i++) BASE_KEYS['f' + i] = { label: 'F' + i, hotkey: 'F' + i, send: 'F' + i };
+
+const EXTRA_ACTIONS = ['esc', 'tab', 'caps', 'left', 'down', 'up', 'rght', 'home', 'end', 'pgup', 'pgdn', 'f13', 'f14', 'f15', 'f16', 'f17', 'f18', 'f19'];
+const ACTION_KEYS = Array.from(new Set([...Object.keys(BASE_KEYS), ...EXTRA_ACTIONS]))
+  .sort((a, b) => getKeyLabel(a).localeCompare(getKeyLabel(b), 'ja'));
+
+let currentLayout = 'jis';
+let currentLayer = 0;
+let selectedKey = null;
+let layers = [
+  { name: 'base', triggerKey: '', triggerMode: 'base', note: '常時有効' },
+  { name: 'nav', triggerKey: 'caps', triggerMode: 'hold', note: '矢印操作など' }
+];
+let mappings = {};
+let hotkeys = [];
+
+function getKeyLabel(id) {
+  return (BASE_KEYS[id] && BASE_KEYS[id].label) || id;
+}
+
+function getKeyHotkey(id) {
+  return (BASE_KEYS[id] && BASE_KEYS[id].hotkey) || id;
+}
+
+function getKeySend(id) {
+  return (BASE_KEYS[id] && BASE_KEYS[id].send) || id;
+}
+
+function ahkString(value) {
+  return '"' + String(value || '').replace(/"/g, '""') + '"';
+}
+
+function mappingKey(layerIndex, key) {
+  return layerIndex + ':' + key;
+}
+
+function getCurrentLayoutKeys() {
+  return LAYOUTS[currentLayout].flat().map(key => key.k);
+}
+
+function selectOptions(selected) {
+  return ACTION_KEYS.map(key => `<option value="${key}"${selected === key ? ' selected' : ''}>${escapeHtml(getKeyLabel(key))} (${escapeHtml(getKeyHotkey(key))})</option>`).join('');
+}
+
+function escapeHtml(value) {
+  return String(value || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function populateSelects() {
+  ['remap-to', 'th-tap', 'th-hold'].forEach(id => {
+    document.getElementById(id).innerHTML = selectOptions(document.getElementById(id).dataset.current || 'esc');
+  });
+  rebuildLayerChips();
+}
+
+function rebuildLayerChips() {
+  const root = document.getElementById('layer-chips');
+  root.innerHTML = '';
+  layers.forEach((layer, index) => {
+    const chip = document.createElement('button');
+    chip.className = 'layer-chip' + (index === currentLayer ? ' active' : '');
+    chip.textContent = layer.name;
+    chip.onclick = () => selectLayer(index);
+    root.appendChild(chip);
+  });
+}
+
+function buildKeyboard() {
+  const grid = document.getElementById('keyboard');
+  grid.innerHTML = '';
+  LAYOUTS[currentLayout].forEach(row => {
+    const rowEl = document.createElement('div');
+    rowEl.className = 'kbd-row';
+    row.forEach(key => {
+      const el = document.createElement('div');
+      const mapping = mappings[mappingKey(currentLayer, key.k)];
+      el.className = 'key' + (key.c ? ' ' + key.c : '');
+      if (selectedKey === key.k) el.classList.add('selected');
+      if (mapping) el.classList.add('mapped');
+      el.innerHTML =
+        (key.t ? `<span class="key-top">${escapeHtml(key.t)}</span>` : '') +
+        `<span class="key-main">${escapeHtml(key.l)}</span>` +
+        (mapping ? `<span class="key-sub">${escapeHtml(getActionLabel(mapping))}</span>` : '');
+      el.onclick = () => selectKey(key.k, key.l);
+      rowEl.appendChild(el);
+    });
+    grid.appendChild(rowEl);
+  });
+}
+
+function getActionLabel(action) {
+  if (!action) return '';
+  if (action.type === 'remap') return '→ ' + getKeyLabel(action.to);
+  if (action.type === 'tap-hold') return 'T/H';
+  if (action.type === 'macro') return 'Send';
+  if (action.type === 'ime') return 'IME';
+  return action.type;
+}
+
+function selectKey(key, label) {
+  selectedKey = key;
+  document.getElementById('selected-key-label').textContent = '— ' + label + ' (' + key + ')';
+  document.getElementById('no-selection').classList.add('hidden');
+  document.getElementById('key-editor').classList.remove('hidden');
+  const action = mappings[mappingKey(currentLayer, key)];
+  const type = action ? action.type : 'remap';
+  document.getElementById('action-type').value = type;
+  setSelectValue('remap-to', action && action.to ? action.to : 'esc');
+  setSelectValue('th-tap', action && action.tap ? action.tap : 'esc');
+  setSelectValue('th-hold', action && action.hold ? action.hold : 'lctl');
+  document.getElementById('th-timeout').value = action && action.timeout ? action.timeout : 200;
+  document.getElementById('macro-seq').value = action && action.seq ? action.seq : '';
+  document.getElementById('ime-mode').value = action && action.mode ? action.mode : 'on';
+  onActionTypeChange();
+  buildKeyboard();
+}
+
+function setSelectValue(id, value) {
+  const el = document.getElementById(id);
+  el.dataset.current = value;
+  el.innerHTML = selectOptions(value);
+  el.value = value;
+}
+
+function onActionTypeChange() {
+  const type = document.getElementById('action-type').value;
+  ['remap', 'tap-hold', 'macro', 'ime'].forEach(name => {
+    document.getElementById('params-' + name).classList.toggle('hidden', name !== type);
+  });
+}
+
+function applyMapping() {
+  if (!selectedKey) return;
+  const type = document.getElementById('action-type').value;
+  const id = mappingKey(currentLayer, selectedKey);
+  if (type === 'remap') {
+    mappings[id] = { type: 'remap', to: document.getElementById('remap-to').value };
+  } else if (type === 'tap-hold') {
+    mappings[id] = {
+      type: 'tap-hold',
+      tap: document.getElementById('th-tap').value,
+      hold: document.getElementById('th-hold').value,
+      timeout: Number(document.getElementById('th-timeout').value) || 200
+    };
+  } else if (type === 'macro') {
+    mappings[id] = { type: 'macro', seq: document.getElementById('macro-seq').value.trim() };
+  } else if (type === 'ime') {
+    mappings[id] = { type: 'ime', mode: document.getElementById('ime-mode').value };
+  }
+  buildKeyboard();
+  renderCurrentLayerMappings();
+  showAlert('layout', 'キー設定を更新しました。', 'success');
+}
+
+function clearMapping() {
+  if (!selectedKey) return;
+  delete mappings[mappingKey(currentLayer, selectedKey)];
+  buildKeyboard();
+  renderCurrentLayerMappings();
+  showAlert('layout', 'キー設定を削除しました。', 'success');
+}
+
+function renderCurrentLayerMappings() {
+  const root = document.getElementById('current-layer-mappings');
+  const empty = document.getElementById('current-layer-empty');
+  root.innerHTML = '';
+  const entries = Object.entries(mappings)
+    .filter(([id]) => Number(id.split(':')[0]) === currentLayer)
+    .sort((a, b) => a[0].localeCompare(b[0], 'ja'));
+
+  empty.classList.toggle('hidden', entries.length > 0);
+  entries.forEach(([id, action]) => {
+    const key = id.split(':')[1];
+    const item = document.createElement('div');
+    item.className = 'mapping-item';
+    item.innerHTML =
+      `<span class="badge">${escapeHtml(layers[currentLayer].name)}</span>` +
+      `<strong>${escapeHtml(getKeyLabel(key))}</strong>` +
+      `<span class="muted">→</span>` +
+      `<span>${escapeHtml(describeAction(action))}</span>` +
+      `<button class="mapping-del" onclick="jumpToKey('${escapeJs(key)}')">●</button>`;
+    root.appendChild(item);
+  });
+}
+
+function jumpToKey(key) {
+  const layoutKey = findKeyInLayout(key);
+  if (!layoutKey) return;
+  selectKey(key, layoutKey.l);
+}
+
+function findKeyInLayout(key) {
+  return LAYOUTS[currentLayout].flat().find(item => item.k === key);
+}
+
+function describeAction(action) {
+  if (!action) return '';
+  if (action.type === 'remap') return getKeyLabel(action.to);
+  if (action.type === 'tap-hold') return `tap ${getKeyLabel(action.tap)} / hold ${getKeyLabel(action.hold)} (${action.timeout}ms)`;
+  if (action.type === 'macro') return 'Send "' + action.seq + '"';
+  if (action.type === 'ime') return 'IME ' + action.mode.toUpperCase();
+  return JSON.stringify(action);
+}
+
+function selectLayer(index) {
+  currentLayer = index;
+  selectedKey = null;
+  document.getElementById('selected-key-label').textContent = '';
+  document.getElementById('no-selection').classList.remove('hidden');
+  document.getElementById('key-editor').classList.add('hidden');
+  rebuildLayerChips();
+  buildKeyboard();
+  renderCurrentLayerMappings();
+}
+
+function switchLayout(layout) {
+  currentLayout = layout;
+  document.getElementById('btn-jis').classList.toggle('btn-primary', layout === 'jis');
+  document.getElementById('btn-us').classList.toggle('btn-primary', layout === 'us');
+  document.getElementById('btn-jis').classList.toggle('btn', true);
+  document.getElementById('btn-us').classList.toggle('btn', true);
+  selectedKey = null;
+  document.getElementById('selected-key-label').textContent = '';
+  document.getElementById('no-selection').classList.remove('hidden');
+  document.getElementById('key-editor').classList.add('hidden');
+  buildKeyboard();
+  renderCurrentLayerMappings();
+}
+
+function showTab(name) {
+  ['layout', 'hotkeys', 'layers', 'data', 'export'].forEach(tab => {
+    document.getElementById('tab-' + tab).classList.toggle('hidden', tab !== name);
+  });
+  document.querySelectorAll('.tab').forEach((button, index) => {
+    button.classList.toggle('active', ['layout', 'hotkeys', 'layers', 'data', 'export'][index] === name);
+  });
+  if (name === 'hotkeys') renderHotkeyRules();
+  if (name === 'layers') renderLayerTable();
+  if (name === 'data') refreshJsonOutput();
+  if (name === 'export') renderExport();
+}
+
+function addHotkeyRule() {
+  hotkeys.push({ mods: [], key: 'j', action: { type: 'remap', to: 'left' } });
+  renderHotkeyRules();
+}
+
+function renderHotkeyRules() {
+  const tbody = document.getElementById('hotkey-tbody');
+  const empty = document.getElementById('hotkey-empty');
+  tbody.innerHTML = '';
+  empty.classList.toggle('hidden', hotkeys.length > 0);
+  hotkeys.forEach((rule, index) => {
+    const row = document.createElement('tr');
+    row.innerHTML = `
+      <td>${renderModCheckboxes(index, rule.mods)}</td>
+      <td><select class="inline-input" onchange="updateHotkeyKey(${index}, this.value)">${selectOptions(rule.key)}</select></td>
+      <td>
+        <select class="inline-input" onchange="updateHotkeyType(${index}, this.value)">
+          <option value="remap"${rule.action.type === 'remap' ? ' selected' : ''}>キー送信</option>
+          <option value="macro"${rule.action.type === 'macro' ? ' selected' : ''}>マクロ</option>
+          <option value="ime"${rule.action.type === 'ime' ? ' selected' : ''}>IME</option>
+        </select>
+      </td>
+      <td>${renderHotkeyActionEditor(index, rule.action)}</td>
+      <td><button class="mapping-del" onclick="removeHotkeyRule(${index})">×</button></td>
+    `;
+    tbody.appendChild(row);
+  });
+}
+
+function renderModCheckboxes(index, mods) {
+  return `<div class="mod-grid">
+    ${[
+      ['ctrl', 'Ctrl'],
+      ['shift', 'Shift'],
+      ['alt', 'Alt'],
+      ['win', 'Win']
+    ].map(([value, label]) => `
+      <label class="check"><input type="checkbox" ${mods.includes(value) ? 'checked' : ''} onchange="toggleHotkeyMod(${index}, '${value}', this.checked)"> ${label}</label>
+    `).join('')}
+  </div>`;
+}
+
+function renderHotkeyActionEditor(index, action) {
+  if (action.type === 'remap') {
+    return `<select class="inline-input" onchange="updateHotkeyActionField(${index}, 'to', this.value)">${selectOptions(action.to || 'left')}</select>`;
+  }
+  if (action.type === 'macro') {
+    return `<input class="inline-input" type="text" value="${escapeHtml(action.seq || '')}" onchange="updateHotkeyActionField(${index}, 'seq', this.value)" placeholder="^{c} / !{Tab}">`;
+  }
+  return `<select class="inline-input" onchange="updateHotkeyActionField(${index}, 'mode', this.value)">
+    <option value="on"${action.mode === 'on' ? ' selected' : ''}>IME ON</option>
+    <option value="off"${action.mode === 'off' ? ' selected' : ''}>IME OFF</option>
+    <option value="toggle"${action.mode === 'toggle' ? ' selected' : ''}>IME Toggle</option>
+  </select>`;
+}
+
+function toggleHotkeyMod(index, mod, checked) {
+  const mods = new Set(hotkeys[index].mods);
+  if (checked) mods.add(mod); else mods.delete(mod);
+  hotkeys[index].mods = Array.from(mods);
+}
+
+function updateHotkeyKey(index, key) {
+  hotkeys[index].key = key;
+}
+
+function updateHotkeyType(index, type) {
+  if (type === 'remap') hotkeys[index].action = { type: 'remap', to: 'left' };
+  if (type === 'macro') hotkeys[index].action = { type: 'macro', seq: '^{c}' };
+  if (type === 'ime') hotkeys[index].action = { type: 'ime', mode: 'toggle' };
+  renderHotkeyRules();
+}
+
+function updateHotkeyActionField(index, field, value) {
+  hotkeys[index].action[field] = value;
+}
+
+function removeHotkeyRule(index) {
+  hotkeys.splice(index, 1);
+  renderHotkeyRules();
+}
+
+function renderLayerTable() {
+  const tbody = document.getElementById('layer-tbody');
+  tbody.innerHTML = '';
+  layers.forEach((layer, index) => {
+    const row = document.createElement('tr');
+    const isBase = index === 0;
+    row.innerHTML = `
+      <td><input class="inline-input" type="text" value="${escapeHtml(layer.name)}" ${isBase ? 'disabled' : ''} onchange="updateLayerField(${index}, 'name', this.value)"></td>
+      <td>${isBase ? '<span class="muted">常時有効</span>' : `<select class="inline-input" onchange="updateLayerField(${index}, 'triggerKey', this.value)">${selectOptions(layer.triggerKey || 'caps')}</select>`}</td>
+      <td>${isBase ? '<span class="muted">base</span>' : `<select class="inline-input" onchange="updateLayerField(${index}, 'triggerMode', this.value)">
+        <option value="hold"${layer.triggerMode === 'hold' ? ' selected' : ''}>押下中のみ</option>
+        <option value="toggle"${layer.triggerMode === 'toggle' ? ' selected' : ''}>トグル</option>
+      </select>`}</td>
+      <td><input class="inline-input" type="text" value="${escapeHtml(layer.note || '')}" onchange="updateLayerField(${index}, 'note', this.value)" placeholder="説明"></td>
+      <td>${isBase ? '' : '<button class="mapping-del" onclick="removeLayer(' + index + ')">×</button>'}</td>
+    `;
+    tbody.appendChild(row);
+  });
+}
+
+function updateLayerField(index, field, value) {
+  layers[index][field] = value;
+  rebuildLayerChips();
+  renderCurrentLayerMappings();
+}
+
+function addLayer() {
+  layers.push({ name: 'layer-' + layers.length, triggerKey: 'caps', triggerMode: 'hold', note: '' });
+  rebuildLayerChips();
+  renderLayerTable();
+}
+
+function removeLayer(index) {
+  const nextMappings = {};
+  Object.entries(mappings).forEach(([id, action]) => {
+    const [layerIndex, key] = id.split(':');
+    const li = Number(layerIndex);
+    if (li === index) return;
+    const target = li > index ? li - 1 : li;
+    nextMappings[mappingKey(target, key)] = action;
+  });
+  mappings = nextMappings;
+  layers.splice(index, 1);
+  currentLayer = Math.min(currentLayer, layers.length - 1);
+  rebuildLayerChips();
+  renderLayerTable();
+  buildKeyboard();
+  renderCurrentLayerMappings();
+}
+
+function stateToJson() {
+  return {
+    version: 1,
+    layout: currentLayout,
+    layers,
+    mappings,
+    hotkeys
+  };
+}
+
+function refreshJsonOutput() {
+  document.getElementById('json-output').value = JSON.stringify(stateToJson(), null, 2);
+}
+
+function applyImportedState(state) {
+  if (!state || typeof state !== 'object') throw new Error('JSON オブジェクトではありません');
+  if (!Array.isArray(state.layers) || state.layers.length === 0) throw new Error('layers が不正です');
+  currentLayout = state.layout === 'us' ? 'us' : 'jis';
+  layers = state.layers.map((layer, index) => ({
+    name: layer.name || (index === 0 ? 'base' : 'layer-' + index),
+    triggerKey: index === 0 ? '' : (layer.triggerKey || 'caps'),
+    triggerMode: index === 0 ? 'base' : (layer.triggerMode === 'toggle' ? 'toggle' : 'hold'),
+    note: layer.note || ''
+  }));
+  mappings = state.mappings && typeof state.mappings === 'object' ? state.mappings : {};
+  hotkeys = Array.isArray(state.hotkeys) ? state.hotkeys : [];
+  currentLayer = 0;
+  selectedKey = null;
+  switchLayout(currentLayout);
+  populateSelects();
+  buildKeyboard();
+  renderCurrentLayerMappings();
+  renderHotkeyRules();
+  renderLayerTable();
+}
+
+function importFromJsonText() {
+  const input = document.getElementById('json-input').value.trim();
+  if (!input) {
+    showAlert('data', 'JSON を入力してください。', 'error');
+    return;
+  }
+  try {
+    applyImportedState(JSON.parse(input));
+    refreshJsonOutput();
+    showAlert('data', 'JSON を読み込みました。', 'success');
+  } catch (error) {
+    showAlert('data', '読み込みに失敗しました: ' + error.message, 'error');
+  }
+}
+
+function onJsonFileSelect(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    document.getElementById('json-input').value = e.target.result;
+    importFromJsonText();
+  };
+  reader.readAsText(file, 'UTF-8');
+}
+
+function onJsonDrop(event) {
+  event.preventDefault();
+  document.getElementById('json-drop-zone').classList.remove('drag-over');
+  const file = event.dataTransfer.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    document.getElementById('json-input').value = e.target.result;
+    importFromJsonText();
+  };
+  reader.readAsText(file, 'UTF-8');
+}
+
+function copyJson() {
+  navigator.clipboard.writeText(document.getElementById('json-output').value);
+  showAlert('data', 'JSON をクリップボードにコピーしました。', 'success');
+}
+
+function downloadJson() {
+  downloadText('autohotkey-keymap.json', document.getElementById('json-output').value);
+}
+
+function getHotkeyPrefix(mods) {
+  const order = [
+    ['ctrl', '^'],
+    ['shift', '+'],
+    ['alt', '!'],
+    ['win', '#']
+  ];
+  return order.filter(([name]) => mods.includes(name)).map(([, prefix]) => prefix).join('');
+}
+
+function emitAction(trigger, action) {
+  if (!action) return '';
+  if (action.type === 'remap') return `${trigger}::${getKeyHotkey(action.to)}`;
+  if (action.type === 'macro') {
+    return `${trigger}::{\n  Send ${ahkString(action.seq || '')}\n}`;
+  }
+  if (action.type === 'ime') {
+    const lines = ['' + trigger + '::{'];
+    if (action.mode === 'toggle') lines.push('  SetImeOpen(!GetImeOpen())');
+    else lines.push('  SetImeOpen(' + (action.mode === 'on' ? 'true' : 'false') + ')');
+    lines.push('}');
+    return lines.join('\n');
+  }
+  if (action.type === 'tap-hold') {
+    return `${trigger}::{\n  HandleTapHold(${ahkString(trigger)}, ${ahkString(getKeySend(action.tap))}, ${ahkString(getKeySend(action.hold))}, ${Number(action.timeout) || 200})\n}`;
+  }
+  return '';
+}
+
+function generateAhk() {
+  const warnings = [];
+  const usedHelpers = { ime: false, tapHold: false };
+  const lines = [
+    '#Requires AutoHotkey v2.0',
+    '#SingleInstance Force',
+    '',
+    'global ActiveLayer := ""',
+    ''
+  ];
+
+  const triggerKeys = new Map();
+  layers.slice(1).forEach(layer => {
+    if (!layer.triggerKey) return;
+    triggerKeys.set(layer.triggerKey, layer.name);
+  });
+
+  Object.entries(mappings)
+    .filter(([id]) => Number(id.split(':')[0]) === 0)
+    .sort((a, b) => a[0].localeCompare(b[0], 'ja'))
+    .forEach(([id, action]) => {
+      const key = id.split(':')[1];
+      if (triggerKeys.has(key)) {
+        warnings.push(`${getKeyLabel(key)} はベースマップよりレイヤートリガーが優先されます。`);
+        return;
+      }
+      if (action.type === 'ime') usedHelpers.ime = true;
+      if (action.type === 'tap-hold') usedHelpers.tapHold = true;
+      lines.push(emitAction(getKeyHotkey(key), action));
+      lines.push('');
+    });
+
+  hotkeys.forEach(rule => {
+    const trigger = getHotkeyPrefix(rule.mods) + getKeyHotkey(rule.key);
+    if (rule.action.type === 'ime') usedHelpers.ime = true;
+    lines.push(emitAction(trigger, rule.action));
+    lines.push('');
+  });
+
+  layers.slice(1).forEach(layer => {
+    if (!layer.triggerKey) return;
+    const trigger = getKeyHotkey(layer.triggerKey);
+    lines.push(`; Layer trigger: ${layer.name}`);
+    if (layer.triggerMode === 'toggle') {
+      lines.push(`${trigger}::{`);
+      lines.push(`  global ActiveLayer`);
+      lines.push(`  ActiveLayer := ActiveLayer = ${ahkString(layer.name)} ? "" : ${ahkString(layer.name)}`);
+      lines.push('}');
+    } else {
+      lines.push(`${trigger}::{`);
+      lines.push('  global ActiveLayer');
+      lines.push(`  ActiveLayer := ${ahkString(layer.name)}`);
+      lines.push(`  KeyWait(${ahkString(trigger)})`);
+      lines.push(`  if (ActiveLayer = ${ahkString(layer.name)})`);
+      lines.push('    ActiveLayer := ""');
+      lines.push('}');
+    }
+    lines.push('');
+
+    const layerEntries = Object.entries(mappings)
+      .filter(([id]) => Number(id.split(':')[0]) === layers.findIndex(item => item.name === layer.name))
+      .sort((a, b) => a[0].localeCompare(b[0], 'ja'));
+    if (layerEntries.length) {
+      lines.push(`#HotIf ActiveLayer = ${ahkString(layer.name)}`);
+      layerEntries.forEach(([id, action]) => {
+        const key = id.split(':')[1];
+        if (action.type === 'ime') usedHelpers.ime = true;
+        if (action.type === 'tap-hold') usedHelpers.tapHold = true;
+        lines.push(emitAction(getKeyHotkey(key), action));
+        lines.push('');
+      });
+      lines.push('#HotIf');
+      lines.push('');
+    }
+  });
+
+  if (usedHelpers.tapHold) {
+    lines.push('HandleTapHold(triggerKey, tapKey, holdKey, timeoutMs) {');
+    lines.push('  if KeyWait(triggerKey, "T" . (timeoutMs / 1000)) {');
+    lines.push('    Send "{" . tapKey . "}"');
+    lines.push('    return');
+    lines.push('  }');
+    lines.push('  Send "{" . holdKey . " down}"');
+    lines.push('  KeyWait(triggerKey)');
+    lines.push('  Send "{" . holdKey . " up}"');
+    lines.push('}');
+    lines.push('');
+  }
+
+  if (usedHelpers.ime) {
+    lines.push('GetImeOpen() {');
+    lines.push('  hwnd := WinGetID("A")');
+    lines.push('  himc := DllCall("imm32\\ImmGetContext", "ptr", hwnd, "ptr")');
+    lines.push('  if !himc');
+    lines.push('    return false');
+    lines.push('  status := DllCall("imm32\\ImmGetOpenStatus", "ptr", himc, "int")');
+    lines.push('  DllCall("imm32\\ImmReleaseContext", "ptr", hwnd, "ptr", himc)');
+    lines.push('  return status != 0');
+    lines.push('}');
+    lines.push('');
+    lines.push('SetImeOpen(isOpen) {');
+    lines.push('  hwnd := WinGetID("A")');
+    lines.push('  himc := DllCall("imm32\\ImmGetContext", "ptr", hwnd, "ptr")');
+    lines.push('  if !himc');
+    lines.push('    return');
+    lines.push('  DllCall("imm32\\ImmSetOpenStatus", "ptr", himc, "int", isOpen ? 1 : 0)');
+    lines.push('  DllCall("imm32\\ImmReleaseContext", "ptr", hwnd, "ptr", himc)');
+    lines.push('}');
+    lines.push('');
+  }
+
+  return { code: lines.join('\n').replace(/\n{3,}/g, '\n\n').trim(), warnings };
+}
+
+function renderExport() {
+  const result = generateAhk();
+  document.getElementById('export-code').textContent = result.code;
+  if (result.warnings.length) {
+    showAlert('export', result.warnings.join(' / '), 'warn');
+  } else {
+    hideAlert('export');
+  }
+}
+
+function copyAhk() {
+  navigator.clipboard.writeText(document.getElementById('export-code').textContent);
+  showAlert('export', '.ahk をクリップボードにコピーしました。', 'success');
+}
+
+function downloadAhk() {
+  downloadText('autohotkey-keymap.ahk', document.getElementById('export-code').textContent);
+}
+
+function downloadText(fileName, text) {
+  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = fileName;
+  link.click();
+  URL.revokeObjectURL(link.href);
+}
+
+function showAlert(tab, message, type) {
+  const el = document.getElementById(tab + '-alert');
+  el.className = 'alert alert-' + type;
+  el.textContent = message;
+}
+
+function hideAlert(tab) {
+  const el = document.getElementById(tab + '-alert');
+  el.className = 'alert';
+  el.textContent = '';
+}
+
+function applyPresetCapsCtrl() {
+  mappings[mappingKey(0, 'caps')] = { type: 'tap-hold', tap: 'esc', hold: 'lctl', timeout: 200 };
+  buildKeyboard();
+  renderCurrentLayerMappings();
+  showAlert('layout', 'CapsLock プリセットを適用しました。', 'success');
+}
+
+function applyPresetIme() {
+  mappings[mappingKey(0, 'muhenkan')] = { type: 'ime', mode: 'off' };
+  mappings[mappingKey(0, 'henkan')] = { type: 'ime', mode: 'on' };
+  mappings[mappingKey(0, 'katakana')] = { type: 'ime', mode: 'toggle' };
+  buildKeyboard();
+  renderCurrentLayerMappings();
+  showAlert('layout', 'IME プリセットを適用しました。', 'success');
+}
+
+function applyPresetNav() {
+  if (!layers.find(layer => layer.name === 'nav')) {
+    layers.push({ name: 'nav', triggerKey: 'caps', triggerMode: 'hold', note: 'HJKL arrows' });
+  }
+  const navIndex = layers.findIndex(layer => layer.name === 'nav');
+  mappings[mappingKey(navIndex, 'h')] = { type: 'remap', to: 'left' };
+  mappings[mappingKey(navIndex, 'j')] = { type: 'remap', to: 'down' };
+  mappings[mappingKey(navIndex, 'k')] = { type: 'remap', to: 'up' };
+  mappings[mappingKey(navIndex, 'l')] = { type: 'remap', to: 'rght' };
+  rebuildLayerChips();
+  renderLayerTable();
+  buildKeyboard();
+  renderCurrentLayerMappings();
+  showAlert('layout', 'Nav レイヤープリセットを適用しました。', 'success');
+}
+
+function escapeJs(value) {
+  return String(value || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+}
+
+populateSelects();
+switchLayout('jis');
+renderCurrentLayerMappings();
+renderHotkeyRules();
+renderLayerTable();
+refreshJsonOutput();
+</script>
+</body>
+</html>
