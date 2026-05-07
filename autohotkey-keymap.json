@@ -58,10 +58,12 @@
       "mods": [
         "ctrl"
       ],
-      "key": "[",
+      "key": "]",
       "action": {
-        "type": "macro",
-        "seq": "esc / muhenkan"
+        "type": "ime-combo",
+        "sendKey": "esc",
+        "downMode": "off",
+        "aloneMode": "none"
       }
     }
   ]

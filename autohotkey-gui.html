@@ -375,6 +375,7 @@ body {
                 <option value="tap-hold">長押し / 単押し</option>
                 <option value="macro">マクロ (Send文字列)</option>
                 <option value="ime">IME 操作</option>
+                <option value="ime-combo">IME 複合動作</option>
               </select>
             </div>
 
@@ -422,6 +423,34 @@ body {
               </div>
             </div>
 
+            <div id="params-ime-combo" class="hidden stack">
+              <div class="three-col">
+                <div class="form-row">
+                  <label>押下時キー送信</label>
+                  <select id="ime-combo-send-key"></select>
+                </div>
+                <div class="form-row">
+                  <label>押下時 IME</label>
+                  <select id="ime-combo-down-mode">
+                    <option value="none">変更なし</option>
+                    <option value="on">IME ON</option>
+                    <option value="off">IME OFF</option>
+                    <option value="toggle">IME Toggle</option>
+                  </select>
+                </div>
+                <div class="form-row">
+                  <label>単独離し時 IME</label>
+                  <select id="ime-combo-alone-mode">
+                    <option value="none">なし</option>
+                    <option value="on">IME ON</option>
+                    <option value="off">IME OFF</option>
+                    <option value="toggle">IME Toggle</option>
+                  </select>
+                </div>
+              </div>
+              <div class="hint">変換キーの「押下時 Enter / 単独離し時 IME ON」や、Ctrl+[ の「Esc 送信 + IME OFF」を同じ設定で扱えます。</div>
+            </div>
+
             <div class="flex-end">
               <button class="btn btn-danger" onclick="clearMapping()">削除</button>
               <button class="btn btn-primary" onclick="applyMapping()">適用</button>
@@ -439,6 +468,7 @@ body {
               <div class="toolbar" style="margin-top:.7rem">
                 <button class="btn btn-green" onclick="applyPresetCapsCtrl()">CapsLock → Esc / Ctrl</button>
                 <button class="btn btn-green" onclick="applyPresetIme()">IME プリセット</button>
+                <button class="btn btn-green" onclick="applyPresetKzfmIme()">KZFM IME</button>
                 <button class="btn btn-green" onclick="applyPresetNav()">Nav レイヤー</button>
               </div>
             </div>
@@ -695,8 +725,11 @@ for (const ch of 'abcdefghijklmnopqrstuvwxyz') BASE_KEYS[ch] = { label: ch.toUpp
 for (let i = 1; i <= 24; i++) BASE_KEYS['f' + i] = { label: 'F' + i, hotkey: 'F' + i, send: 'F' + i };
 
 const EXTRA_ACTIONS = ['esc', 'tab', 'caps', 'left', 'down', 'up', 'rght', 'home', 'end', 'pgup', 'pgdn', 'f13', 'f14', 'f15', 'f16', 'f17', 'f18', 'f19'];
-const ACTION_KEYS = Array.from(new Set([...Object.keys(BASE_KEYS), ...EXTRA_ACTIONS]))
-  .sort((a, b) => getKeyLabel(a).localeCompare(getKeyLabel(b), 'ja'));
+const NAVIGATION_KEYS = ['left', 'down', 'up', 'rght', 'home', 'end', 'pgup', 'pgdn', 'ins', 'del'];
+const EDITING_KEYS = ['esc', 'tab', 'ret', 'bspc', 'spc'];
+const MODIFIER_KEYS = ['caps', 'lctl', 'rctl', 'lsft', 'rsft', 'lalt', 'ralt', 'lmet', 'rmet', 'comp'];
+const IME_KEYS = ['muhenkan', 'henkan', 'katakana'];
+const FUNCTION_KEYS = Array.from({ length: 24 }, (_, index) => 'f' + (index + 1));
 
 let currentLayout = 'jis';
 let currentLayer = 0;
@@ -732,8 +765,75 @@ function getCurrentLayoutKeys() {
   return LAYOUTS[currentLayout].flat().map(key => key.k);
 }
 
-function selectOptions(selected) {
-  return ACTION_KEYS.map(key => `<option value="${key}"${selected === key ? ' selected' : ''}>${escapeHtml(getKeyLabel(key))} (${escapeHtml(getKeyHotkey(key))})</option>`).join('');
+function getLayoutKeyMeta(layout) {
+  const map = new Map();
+  LAYOUTS[layout].flat().forEach((key, index) => {
+    if (!map.has(key.k)) map.set(key.k, { ...key, index });
+  });
+  return map;
+}
+
+function getKeyLabel(id, layout) {
+  const targetLayout = layout || currentLayout;
+  const layoutMeta = LAYOUTS[targetLayout] ? getLayoutKeyMeta(targetLayout).get(id) : null;
+  if (layoutMeta) {
+    if (layoutMeta.t) return `${layoutMeta.l} / ${layoutMeta.t}`;
+    return layoutMeta.l;
+  }
+  return (BASE_KEYS[id] && BASE_KEYS[id].label) || id;
+}
+
+function formatOptionLabel(key, layout) {
+  return `${escapeHtml(getKeyLabel(key, layout))} (${escapeHtml(getKeyHotkey(key))})`;
+}
+
+function buildOptionGroup(label, keys, selected, layout) {
+  if (!keys.length) return '';
+  const options = keys.map(key => `<option value="${key}"${selected === key ? ' selected' : ''}>${formatOptionLabel(key, layout)}</option>`).join('');
+  return `<optgroup label="${escapeHtml(label)}">${options}</optgroup>`;
+}
+
+function getKeyOptionsConfig(layout) {
+  const layoutMeta = getLayoutKeyMeta(layout);
+  const layoutKeys = Array.from(layoutMeta.keys());
+  const specialLayoutKeys = new Set([...EDITING_KEYS, ...MODIFIER_KEYS, ...IME_KEYS, ...NAVIGATION_KEYS]);
+  const layoutAlphaKeys = layoutKeys
+    .filter(key => /^[a-z]$/.test(key))
+    .sort((a, b) => a.localeCompare(b, 'en'));
+  const layoutDigitKeys = layoutKeys.filter(key => /^[0-9]$/.test(key));
+  const layoutSymbolKeys = layoutKeys.filter(key => !specialLayoutKeys.has(key) && !/^[a-z]$/.test(key) && !/^[0-9]$/.test(key));
+  const used = new Set();
+  const takeKeys = keys => keys.filter(key => {
+    if (!BASE_KEYS[key] && !layoutMeta.has(key) && !FUNCTION_KEYS.includes(key)) return false;
+    if (used.has(key)) return false;
+    used.add(key);
+    return true;
+  });
+
+  const groups = [];
+  groups.push({ label: 'アルファベット', keys: takeKeys(layoutAlphaKeys) });
+  groups.push({ label: '数字', keys: takeKeys(layoutDigitKeys) });
+  groups.push({ label: layout === 'jis' ? '記号 (JIS)' : '記号 (US)', keys: takeKeys(layoutSymbolKeys) });
+  groups.push({ label: '編集', keys: takeKeys(EDITING_KEYS) });
+  groups.push({ label: 'ナビゲーション', keys: takeKeys(NAVIGATION_KEYS) });
+  groups.push({ label: '修飾キー', keys: takeKeys(MODIFIER_KEYS) });
+  groups.push({ label: 'IME / 日本語キー', keys: takeKeys(IME_KEYS) });
+  groups.push({ label: 'ファンクション', keys: takeKeys(FUNCTION_KEYS) });
+
+  const remainder = Array.from(new Set([...Object.keys(BASE_KEYS), ...EXTRA_ACTIONS]))
+    .filter(key => !used.has(key))
+    .sort((a, b) => getKeyLabel(a, layout).localeCompare(getKeyLabel(b, layout), 'ja'));
+  groups.push({ label: 'その他', keys: remainder });
+  return groups.filter(group => group.keys.length > 0);
+}
+
+function selectOptions(selected, layout) {
+  const targetLayout = layout || currentLayout;
+  return getKeyOptionsConfig(targetLayout).map(group => buildOptionGroup(group.label, group.keys, selected, targetLayout)).join('');
+}
+
+function selectOptionsWithNone(selected, noneLabel, layout) {
+  return `<option value=""${selected === '' ? ' selected' : ''}>${escapeHtml(noneLabel || 'なし')}</option>` + selectOptions(selected, layout);
 }
 
 function escapeHtml(value) {
@@ -746,8 +846,9 @@ function escapeHtml(value) {
 
 function populateSelects() {
   ['remap-to', 'th-tap', 'th-hold'].forEach(id => {
-    document.getElementById(id).innerHTML = selectOptions(document.getElementById(id).dataset.current || 'esc');
+    document.getElementById(id).innerHTML = selectOptions(document.getElementById(id).dataset.current || 'esc', currentLayout);
   });
+  document.getElementById('ime-combo-send-key').innerHTML = selectOptionsWithNone(document.getElementById('ime-combo-send-key').dataset.current || '', 'キー送信なし', currentLayout);
   rebuildLayerChips();
 }
 
@@ -792,6 +893,7 @@ function getActionLabel(action) {
   if (action.type === 'tap-hold') return 'T/H';
   if (action.type === 'macro') return 'Send';
   if (action.type === 'ime') return 'IME';
+  if (action.type === 'ime-combo') return 'IME+';
   return action.type;
 }
 
@@ -806,23 +908,26 @@ function selectKey(key, label) {
   setSelectValue('remap-to', action && action.to ? action.to : 'esc');
   setSelectValue('th-tap', action && action.tap ? action.tap : 'esc');
   setSelectValue('th-hold', action && action.hold ? action.hold : 'lctl');
+  setSelectValue('ime-combo-send-key', action && action.sendKey ? action.sendKey : '', true, 'キー送信なし');
   document.getElementById('th-timeout').value = action && action.timeout ? action.timeout : 200;
   document.getElementById('macro-seq').value = action && action.seq ? action.seq : '';
   document.getElementById('ime-mode').value = action && action.mode ? action.mode : 'on';
+  document.getElementById('ime-combo-down-mode').value = action && action.downMode ? action.downMode : 'none';
+  document.getElementById('ime-combo-alone-mode').value = action && action.aloneMode ? action.aloneMode : 'none';
   onActionTypeChange();
   buildKeyboard();
 }
 
-function setSelectValue(id, value) {
+function setSelectValue(id, value, allowNone, noneLabel) {
   const el = document.getElementById(id);
   el.dataset.current = value;
-  el.innerHTML = selectOptions(value);
+  el.innerHTML = allowNone ? selectOptionsWithNone(value, noneLabel, currentLayout) : selectOptions(value, currentLayout);
   el.value = value;
 }
 
 function onActionTypeChange() {
   const type = document.getElementById('action-type').value;
-  ['remap', 'tap-hold', 'macro', 'ime'].forEach(name => {
+  ['remap', 'tap-hold', 'macro', 'ime', 'ime-combo'].forEach(name => {
     document.getElementById('params-' + name).classList.toggle('hidden', name !== type);
   });
 }
@@ -844,6 +949,13 @@ function applyMapping() {
     mappings[id] = { type: 'macro', seq: document.getElementById('macro-seq').value.trim() };
   } else if (type === 'ime') {
     mappings[id] = { type: 'ime', mode: document.getElementById('ime-mode').value };
+  } else if (type === 'ime-combo') {
+    mappings[id] = {
+      type: 'ime-combo',
+      sendKey: document.getElementById('ime-combo-send-key').value,
+      downMode: document.getElementById('ime-combo-down-mode').value,
+      aloneMode: document.getElementById('ime-combo-alone-mode').value
+    };
   }
   buildKeyboard();
   renderCurrentLayerMappings();
@@ -897,6 +1009,13 @@ function describeAction(action) {
   if (action.type === 'tap-hold') return `tap ${getKeyLabel(action.tap)} / hold ${getKeyLabel(action.hold)} (${action.timeout}ms)`;
   if (action.type === 'macro') return 'Send "' + action.seq + '"';
   if (action.type === 'ime') return 'IME ' + action.mode.toUpperCase();
+  if (action.type === 'ime-combo') {
+    const parts = [];
+    if (action.sendKey) parts.push('down ' + getKeyLabel(action.sendKey));
+    if (action.downMode && action.downMode !== 'none') parts.push('down IME ' + action.downMode.toUpperCase());
+    if (action.aloneMode && action.aloneMode !== 'none') parts.push('alone IME ' + action.aloneMode.toUpperCase());
+    return parts.join(' / ') || 'IME 複合';
+  }
   return JSON.stringify(action);
 }
 
@@ -921,8 +1040,11 @@ function switchLayout(layout) {
   document.getElementById('selected-key-label').textContent = '';
   document.getElementById('no-selection').classList.remove('hidden');
   document.getElementById('key-editor').classList.add('hidden');
+  populateSelects();
   buildKeyboard();
   renderCurrentLayerMappings();
+  renderHotkeyRules();
+  renderLayerTable();
 }
 
 function showTab(name) {
@@ -958,6 +1080,7 @@ function renderHotkeyRules() {
           <option value="remap"${rule.action.type === 'remap' ? ' selected' : ''}>キー送信</option>
           <option value="macro"${rule.action.type === 'macro' ? ' selected' : ''}>マクロ</option>
           <option value="ime"${rule.action.type === 'ime' ? ' selected' : ''}>IME</option>
+          <option value="ime-combo"${rule.action.type === 'ime-combo' ? ' selected' : ''}>IME複合</option>
         </select>
       </td>
       <td>${renderHotkeyActionEditor(index, rule.action)}</td>
@@ -987,6 +1110,25 @@ function renderHotkeyActionEditor(index, action) {
   if (action.type === 'macro') {
     return `<input class="inline-input" type="text" value="${escapeHtml(action.seq || '')}" onchange="updateHotkeyActionField(${index}, 'seq', this.value)" placeholder="^{c} / !{Tab}">`;
   }
+  if (action.type === 'ime-combo') {
+    return `<div class="stack">
+      <select class="inline-input" onchange="updateHotkeyActionField(${index}, 'sendKey', this.value)">${selectOptionsWithNone(action.sendKey || '', 'キー送信なし')}</select>
+      <div class="toolbar">
+        <select class="inline-input" onchange="updateHotkeyActionField(${index}, 'downMode', this.value)">
+          <option value="none"${(action.downMode || 'none') === 'none' ? ' selected' : ''}>押下時 IME 変更なし</option>
+          <option value="on"${action.downMode === 'on' ? ' selected' : ''}>押下時 IME ON</option>
+          <option value="off"${action.downMode === 'off' ? ' selected' : ''}>押下時 IME OFF</option>
+          <option value="toggle"${action.downMode === 'toggle' ? ' selected' : ''}>押下時 IME Toggle</option>
+        </select>
+        <select class="inline-input" onchange="updateHotkeyActionField(${index}, 'aloneMode', this.value)">
+          <option value="none"${(action.aloneMode || 'none') === 'none' ? ' selected' : ''}>単独離しなし</option>
+          <option value="on"${action.aloneMode === 'on' ? ' selected' : ''}>単独離し IME ON</option>
+          <option value="off"${action.aloneMode === 'off' ? ' selected' : ''}>単独離し IME OFF</option>
+          <option value="toggle"${action.aloneMode === 'toggle' ? ' selected' : ''}>単独離し IME Toggle</option>
+        </select>
+      </div>
+    </div>`;
+  }
   return `<select class="inline-input" onchange="updateHotkeyActionField(${index}, 'mode', this.value)">
     <option value="on"${action.mode === 'on' ? ' selected' : ''}>IME ON</option>
     <option value="off"${action.mode === 'off' ? ' selected' : ''}>IME OFF</option>
@@ -1008,6 +1150,7 @@ function updateHotkeyType(index, type) {
   if (type === 'remap') hotkeys[index].action = { type: 'remap', to: 'left' };
   if (type === 'macro') hotkeys[index].action = { type: 'macro', seq: '^{c}' };
   if (type === 'ime') hotkeys[index].action = { type: 'ime', mode: 'toggle' };
+  if (type === 'ime-combo') hotkeys[index].action = { type: 'ime-combo', sendKey: '', downMode: 'off', aloneMode: 'none' };
   renderHotkeyRules();
 }
 
@@ -1172,15 +1315,40 @@ function emitAction(trigger, action) {
   }
   if (action.type === 'ime') {
     const lines = ['' + trigger + '::{'];
-    if (action.mode === 'toggle') lines.push('  SetImeOpen(!GetImeOpen())');
-    else lines.push('  SetImeOpen(' + (action.mode === 'on' ? 'true' : 'false') + ')');
+    lines.push(...emitImeModeAction(action.mode, '  '));
     lines.push('}');
+    return lines.join('\n');
+  }
+  if (action.type === 'ime-combo') {
+    const lines = emitImeComboAction(trigger, action);
     return lines.join('\n');
   }
   if (action.type === 'tap-hold') {
     return `${trigger}::{\n  HandleTapHold(${ahkString(trigger)}, ${ahkString(getKeySend(action.tap))}, ${ahkString(getKeySend(action.hold))}, ${Number(action.timeout) || 200})\n}`;
   }
   return '';
+}
+
+function emitImeModeAction(mode, indent) {
+  if (mode === 'toggle') return [indent + 'IME_SET(IME_GET() ? 0 : 1)'];
+  if (mode === 'on') return [indent + 'IME_ON()'];
+  if (mode === 'off') return [indent + 'IME_OFF()'];
+  return [];
+}
+
+function emitImeComboAction(trigger, action) {
+  const lines = [`${trigger}::{`];
+  if (action.sendKey) lines.push(`  Send "{${getKeySend(action.sendKey)}}"`);
+  lines.push(...emitImeModeAction(action.downMode, '  '));
+  lines.push('}');
+  if (action.aloneMode && action.aloneMode !== 'none') {
+    lines.push(`${trigger} up::{`);
+    lines.push(`  if (A_PriorKey == ${ahkString(trigger)}) {`);
+    lines.push(...emitImeModeAction(action.aloneMode, '    '));
+    lines.push('  }');
+    lines.push('}');
+  }
+  return lines;
 }
 
 function generateAhk() {
@@ -1209,7 +1377,7 @@ function generateAhk() {
         warnings.push(`${getKeyLabel(key)} はベースマップよりレイヤートリガーが優先されます。`);
         return;
       }
-      if (action.type === 'ime') usedHelpers.ime = true;
+      if (action.type === 'ime' || action.type === 'ime-combo') usedHelpers.ime = true;
       if (action.type === 'tap-hold') usedHelpers.tapHold = true;
       lines.push(emitAction(getKeyHotkey(key), action));
       lines.push('');
@@ -1217,7 +1385,7 @@ function generateAhk() {
 
   hotkeys.forEach(rule => {
     const trigger = getHotkeyPrefix(rule.mods) + getKeyHotkey(rule.key);
-    if (rule.action.type === 'ime') usedHelpers.ime = true;
+    if (rule.action.type === 'ime' || rule.action.type === 'ime-combo') usedHelpers.ime = true;
     lines.push(emitAction(trigger, rule.action));
     lines.push('');
   });
@@ -1249,7 +1417,7 @@ function generateAhk() {
       lines.push(`#HotIf ActiveLayer = ${ahkString(layer.name)}`);
       layerEntries.forEach(([id, action]) => {
         const key = id.split(':')[1];
-        if (action.type === 'ime') usedHelpers.ime = true;
+        if (action.type === 'ime' || action.type === 'ime-combo') usedHelpers.ime = true;
         if (action.type === 'tap-hold') usedHelpers.tapHold = true;
         lines.push(emitAction(getKeyHotkey(key), action));
         lines.push('');
@@ -1273,23 +1441,29 @@ function generateAhk() {
   }
 
   if (usedHelpers.ime) {
-    lines.push('GetImeOpen() {');
-    lines.push('  hwnd := WinGetID("A")');
-    lines.push('  himc := DllCall("imm32\\ImmGetContext", "ptr", hwnd, "ptr")');
-    lines.push('  if !himc');
-    lines.push('    return false');
-    lines.push('  status := DllCall("imm32\\ImmGetOpenStatus", "ptr", himc, "int")');
-    lines.push('  DllCall("imm32\\ImmReleaseContext", "ptr", hwnd, "ptr", himc)');
-    lines.push('  return status != 0');
+    lines.push('IME_SET(SetSts, WinTitle := "A") {');
+    lines.push('  hwnd := WinExist(WinTitle)');
+    lines.push('  if (WinActive(WinTitle)) {');
+    lines.push('    ptrSize := !A_PtrSize ? 4 : A_PtrSize');
+    lines.push('    cbSize := 4 + 4 + (ptrSize * 6) + 16');
+    lines.push('    stGTI := Buffer(cbSize, 0)');
+    lines.push('    NumPut("UInt", cbSize, stGTI.Ptr, 0)');
+    lines.push('    hwnd := DllCall("GetGUIThreadInfo", "UInt", 0, "Ptr", stGTI.Ptr, "UInt") ? NumGet(stGTI.Ptr, 8 + ptrSize, "UInt") : hwnd');
+    lines.push('  }');
+    lines.push('  return DllCall("SendMessage", "UInt", DllCall("imm32\\ImmGetDefaultIMEWnd", "UInt", hwnd), "UInt", 0x0283, "Int", 0x006, "Int", SetSts)');
     lines.push('}');
     lines.push('');
-    lines.push('SetImeOpen(isOpen) {');
-    lines.push('  hwnd := WinGetID("A")');
-    lines.push('  himc := DllCall("imm32\\ImmGetContext", "ptr", hwnd, "ptr")');
-    lines.push('  if !himc');
-    lines.push('    return');
-    lines.push('  DllCall("imm32\\ImmSetOpenStatus", "ptr", himc, "int", isOpen ? 1 : 0)');
-    lines.push('  DllCall("imm32\\ImmReleaseContext", "ptr", hwnd, "ptr", himc)');
+    lines.push('IME_GET(WinTitle := "A") {');
+    lines.push('  hwnd := WinExist(WinTitle)');
+    lines.push('  return DllCall("SendMessage", "UInt", DllCall("imm32\\ImmGetDefaultIMEWnd", "UInt", hwnd), "UInt", 0x0283, "Int", 0x005, "Int", 0)');
+    lines.push('}');
+    lines.push('');
+    lines.push('IME_OFF() {');
+    lines.push('  IME_SET(0)');
+    lines.push('}');
+    lines.push('');
+    lines.push('IME_ON() {');
+    lines.push('  IME_SET(1)');
     lines.push('}');
     lines.push('');
   }
@@ -1351,6 +1525,19 @@ function applyPresetIme() {
   buildKeyboard();
   renderCurrentLayerMappings();
   showAlert('layout', 'IME プリセットを適用しました。', 'success');
+}
+
+function applyPresetKzfmIme() {
+  mappings[mappingKey(0, 'muhenkan')] = { type: 'ime', mode: 'off' };
+  mappings[mappingKey(0, 'henkan')] = { type: 'ime-combo', sendKey: 'ret', downMode: 'none', aloneMode: 'on' };
+  const hotkeyIndex = hotkeys.findIndex(rule => rule.mods.slice().sort().join(',') === 'ctrl' && rule.key === '[');
+  const hotkeyRule = { mods: ['ctrl'], key: '[', action: { type: 'ime-combo', sendKey: 'esc', downMode: 'off', aloneMode: 'none' } };
+  if (hotkeyIndex >= 0) hotkeys[hotkeyIndex] = hotkeyRule;
+  else hotkeys.push(hotkeyRule);
+  buildKeyboard();
+  renderCurrentLayerMappings();
+  renderHotkeyRules();
+  showAlert('layout', 'KZFM IME プリセットを適用しました。', 'success');
 }
 
 function applyPresetNav() {
