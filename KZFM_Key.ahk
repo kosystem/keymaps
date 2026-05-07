@@ -52,20 +52,21 @@ vk1C up::       ; 変換キーを離した時にのみIME ONを実行
     }
 }
 
-; 変換キー (vk1C) が押されている間の各種キーマッピング
-#HotIf GetKeyState("vk1C", "P")  ; 変換キーが押されている間
-; テンキーマッピング
-n::Numpad0  ; N → テンキー0
-m::Numpad1  ; M → テンキー1
-,::Numpad2  ; , → テンキー2
-.::Numpad3  ; . → テンキー3
-j::Numpad4  ; J → テンキー4
-k::Numpad5  ; K → テンキー5
-l::Numpad6  ; L → テンキー6
-u::Numpad7  ; U → テンキー7
-i::Numpad8  ; I → テンキー8
-o::Numpad9  ; O → テンキー9
-#HotIf      ; HotIf条件の終了
+vk1C::Send "{Enter}"
+; ; 変換キー (vk1C) が押されている間の各種キーマッピング
+; #HotIf GetKeyState("vk1C", "P")  ; 変換キーが押されている間
+; ; テンキーマッピング
+; n::Numpad0  ; N → テンキー0
+; m::Numpad1  ; M → テンキー1
+; ,::Numpad2  ; , → テンキー2
+; .::Numpad3  ; . → テンキー3
+; j::Numpad4  ; J → テンキー4
+; k::Numpad5  ; K → テンキー5
+; l::Numpad6  ; L → テンキー6
+; u::Numpad7  ; U → テンキー7
+; i::Numpad8  ; I → テンキー8
+; o::Numpad9  ; O → テンキー9
+; #HotIf      ; HotIf条件の終了
 
 ; 無変換キー (vk1D) が押されている間の各種キーマッピング
 #HotIf GetKeyState("vk1D", "P")  ; 無変換キーが押されている間
@@ -76,13 +77,13 @@ k::Up       ; K → 上矢印
 l::Right    ; L → 右矢印
 
 ; 追加の機能キーマッピング
-m::Enter     ; M → Enter
-n::BackSpace ; N → BackSpace
+m::BackSpace ; M → BackSpace
+; n::Delete    ; N → Delete
 ,::Delete    ; , → Delete
 
-; Home/Endキーマッピング
-u::Home      ; U → Home
-i::End       ; I → End
+; ; Home/Endキーマッピング
+; u::Home      ; U → Home
+; i::End       ; I → End
 
 ; Ctrl+Mの組み合わせ
 ^m::Send "{Ctrl down}{Enter}{Ctrl up}"  ; 無変換+Ctrl+M → Ctrl+Enter
