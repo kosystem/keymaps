@@ -475,7 +475,7 @@ body {
             <div class="info-list">
               <div class="info-item"><span class="badge">Layer</span><span>非ベースレイヤーは <code>#HotIf ActiveLayer = &quot;name&quot;</code> で生成します。</span></div>
               <div class="info-item"><span class="badge badge-green">IME</span><span>IME 制御は <code>imm32.dll</code> を使う補助関数で出力します。</span></div>
-              <div class="info-item"><span class="badge badge-amber">Note</span><span>同じキーをベースマップとレイヤートリガーで兼用すると、トリガーが優先されます。</span></div>
+              <div class="info-item"><span class="badge badge-amber">Note</span><span>レイヤーのモードを「長押しでレイヤー / 単押しはベース割当」にすると、同じキーで短押し送信と長押しレイヤーを両立できます。</span></div>
             </div>
           </div>
         </div>
@@ -735,8 +735,8 @@ let currentLayout = 'jis';
 let currentLayer = 0;
 let selectedKey = null;
 let layers = [
-  { name: 'base', triggerKey: '', triggerMode: 'base', note: '常時有効' },
-  { name: 'nav', triggerKey: 'caps', triggerMode: 'hold', note: '矢印操作など' }
+  { name: 'base', triggerKey: '', triggerMode: 'base', tapTimeout: 200, note: '常時有効' },
+  { name: 'nav', triggerKey: 'caps', triggerMode: 'hold', tapTimeout: 200, note: '矢印操作など' }
 ];
 let mappings = {};
 let hotkeys = [];
@@ -1174,9 +1174,10 @@ function renderLayerTable() {
       <td>${isBase ? '<span class="muted">常時有効</span>' : `<select class="inline-input" onchange="updateLayerField(${index}, 'triggerKey', this.value)">${selectOptions(layer.triggerKey || 'caps')}</select>`}</td>
       <td>${isBase ? '<span class="muted">base</span>' : `<select class="inline-input" onchange="updateLayerField(${index}, 'triggerMode', this.value)">
         <option value="hold"${layer.triggerMode === 'hold' ? ' selected' : ''}>押下中のみ</option>
+        <option value="hold-tap"${layer.triggerMode === 'hold-tap' ? ' selected' : ''}>長押しでレイヤー / 単押しはベース割当</option>
         <option value="toggle"${layer.triggerMode === 'toggle' ? ' selected' : ''}>トグル</option>
       </select>`}</td>
-      <td><input class="inline-input" type="text" value="${escapeHtml(layer.note || '')}" onchange="updateLayerField(${index}, 'note', this.value)" placeholder="説明"></td>
+      <td>${isBase ? `<input class="inline-input" type="text" value="${escapeHtml(layer.note || '')}" onchange="updateLayerField(${index}, 'note', this.value)" placeholder="説明">` : `<div class="stack"><input class="inline-input" type="number" min="60" max="1200" step="10" value="${escapeHtml(String(layer.tapTimeout || 200))}" onchange="updateLayerField(${index}, 'tapTimeout', this.value)" placeholder="判定 ms"><input class="inline-input" type="text" value="${escapeHtml(layer.note || '')}" onchange="updateLayerField(${index}, 'note', this.value)" placeholder="説明"></div>`}</td>
       <td>${isBase ? '' : '<button class="mapping-del" onclick="removeLayer(' + index + ')">×</button>'}</td>
     `;
     tbody.appendChild(row);
@@ -1184,13 +1185,13 @@ function renderLayerTable() {
 }
 
 function updateLayerField(index, field, value) {
-  layers[index][field] = value;
+  layers[index][field] = field === 'tapTimeout' ? (Number(value) || 200) : value;
   rebuildLayerChips();
   renderCurrentLayerMappings();
 }
 
 function addLayer() {
-  layers.push({ name: 'layer-' + layers.length, triggerKey: 'caps', triggerMode: 'hold', note: '' });
+  layers.push({ name: 'layer-' + layers.length, triggerKey: 'caps', triggerMode: 'hold', tapTimeout: 200, note: '' });
   rebuildLayerChips();
   renderLayerTable();
 }
@@ -1234,7 +1235,8 @@ function applyImportedState(state) {
   layers = state.layers.map((layer, index) => ({
     name: layer.name || (index === 0 ? 'base' : 'layer-' + index),
     triggerKey: index === 0 ? '' : (layer.triggerKey || 'caps'),
-    triggerMode: index === 0 ? 'base' : (layer.triggerMode === 'toggle' ? 'toggle' : 'hold'),
+    triggerMode: index === 0 ? 'base' : (['toggle', 'hold-tap'].includes(layer.triggerMode) ? layer.triggerMode : 'hold'),
+    tapTimeout: Number(layer.tapTimeout) || 200,
     note: layer.note || ''
   }));
   mappings = state.mappings && typeof state.mappings === 'object' ? state.mappings : {};
@@ -1329,6 +1331,18 @@ function emitAction(trigger, action) {
   return '';
 }
 
+function canInlineLayerTapAction(action) {
+  return !!action && ['remap', 'macro', 'ime'].includes(action.type);
+}
+
+function emitInlineAction(action, indent) {
+  if (!action) return [];
+  if (action.type === 'remap') return [`${indent}Send ${ahkString('{' + getKeySend(action.to) + '}')}`];
+  if (action.type === 'macro') return [`${indent}Send ${ahkString(action.seq || '')}`];
+  if (action.type === 'ime') return emitImeModeAction(action.mode, indent);
+  return [];
+}
+
 function emitImeModeAction(mode, indent) {
   if (mode === 'toggle') return [indent + 'IME_SET(IME_GET() ? 0 : 1)'];
   if (mode === 'on') return [indent + 'IME_ON()'];
@@ -1365,7 +1379,7 @@ function generateAhk() {
   const triggerKeys = new Map();
   layers.slice(1).forEach(layer => {
     if (!layer.triggerKey) return;
-    triggerKeys.set(layer.triggerKey, layer.name);
+    triggerKeys.set(layer.triggerKey, layer);
   });
 
   Object.entries(mappings)
@@ -1373,8 +1387,9 @@ function generateAhk() {
     .sort((a, b) => a[0].localeCompare(b[0], 'ja'))
     .forEach(([id, action]) => {
       const key = id.split(':')[1];
-      if (triggerKeys.has(key)) {
-        warnings.push(`${getKeyLabel(key)} はベースマップよりレイヤートリガーが優先されます。`);
+      const triggerLayer = triggerKeys.get(key);
+      if (triggerLayer) {
+        if (triggerLayer.triggerMode !== 'hold-tap') warnings.push(`${getKeyLabel(key)} はベースマップよりレイヤートリガーが優先されます。`);
         return;
       }
       if (action.type === 'ime' || action.type === 'ime-combo') usedHelpers.ime = true;
@@ -1393,11 +1408,31 @@ function generateAhk() {
   layers.slice(1).forEach(layer => {
     if (!layer.triggerKey) return;
     const trigger = getKeyHotkey(layer.triggerKey);
+    const baseAction = mappings[mappingKey(0, layer.triggerKey)];
     lines.push(`; Layer trigger: ${layer.name}`);
     if (layer.triggerMode === 'toggle') {
       lines.push(`${trigger}::{`);
       lines.push(`  global ActiveLayer`);
       lines.push(`  ActiveLayer := ActiveLayer = ${ahkString(layer.name)} ? "" : ${ahkString(layer.name)}`);
+      lines.push('}');
+    } else if (layer.triggerMode === 'hold-tap') {
+      lines.push(`${trigger}::{`);
+      lines.push('  global ActiveLayer');
+      lines.push(`  if KeyWait(${ahkString(trigger)}, "T" . (${Number(layer.tapTimeout) || 200} / 1000)) {`);
+      if (canInlineLayerTapAction(baseAction)) {
+        if (baseAction.type === 'ime') usedHelpers.ime = true;
+        lines.push(...emitInlineAction(baseAction, '    '));
+      } else if (baseAction) {
+        warnings.push(`${getKeyLabel(layer.triggerKey)} の「単押しはベース割当」は ${describeAction(baseAction)} では未対応です。remap / macro / IME を使ってください。`);
+      } else {
+        warnings.push(`${getKeyLabel(layer.triggerKey)} の「単押しはベース割当」は、ベースレイヤー側に単押し用の割り当てが必要です。`);
+      }
+      lines.push('    return');
+      lines.push('  }');
+      lines.push(`  ActiveLayer := ${ahkString(layer.name)}`);
+      lines.push(`  KeyWait(${ahkString(trigger)})`);
+      lines.push(`  if (ActiveLayer = ${ahkString(layer.name)})`);
+      lines.push('    ActiveLayer := ""');
       lines.push('}');
     } else {
       lines.push(`${trigger}::{`);

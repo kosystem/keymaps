@@ -3,10 +3,6 @@
 
 global ActiveLayer := ""
 
-SC079::{
-  HandleTapHold("SC079", "Enter", "SC079", 200)
-}
-
 SC070::SC07B
 
 ^SC01A::{
@@ -64,10 +60,14 @@ y::6
 #HotIf
 
 ; Layer trigger: func
-RCtrl::{
+SC079::{
   global ActiveLayer
+  if KeyWait("SC079", "T" . (200 / 1000)) {
+    Send "{Enter}"
+    return
+  }
   ActiveLayer := "func"
-  KeyWait("RCtrl")
+  KeyWait("SC079")
   if (ActiveLayer = "func")
     ActiveLayer := ""
 }
@@ -96,13 +96,3 @@ w::F2
 y::F6
 
 #HotIf
-
-HandleTapHold(triggerKey, tapKey, holdKey, timeoutMs) {
-  if KeyWait(triggerKey, "T" . (timeoutMs / 1000)) {
-    Send "{" . tapKey . "}"
-    return
-  }
-  Send "{" . holdKey . " down}"
-  KeyWait(triggerKey)
-  Send "{" . holdKey . " up}"
-}
