@@ -3,13 +3,14 @@
 
 global ActiveLayer := ""
 
-SC079::Enter
+SC079::{
+  HandleTapHold("SC079", "Enter", "SC079", 200)
+}
 
 SC070::SC07B
 
-^SC01B::{
-  Send "{Escape}"
-  IME_OFF()
+^SC01A::{
+  Send "esc / muhenkan"
 }
 
 ; Layer trigger: nav
@@ -22,7 +23,15 @@ SC07B::{
 }
 
 #HotIf ActiveLayer = "nav"
+e::3
+
+f::Escape
+
+g::SC029
+
 h::Left
+
+i::8
 
 j::Down
 
@@ -36,29 +45,64 @@ m::Delete
 
 n::Backspace
 
+o::9
+
+p::0
+
+q::1
+
+r::4
+
+t::5
+
+u::7
+
+w::2
+
+y::6
+
 #HotIf
 
-IME_SET(SetSts, WinTitle := "A") {
-  hwnd := WinExist(WinTitle)
-  if (WinActive(WinTitle)) {
-    ptrSize := !A_PtrSize ? 4 : A_PtrSize
-    cbSize := 4 + 4 + (ptrSize * 6) + 16
-    stGTI := Buffer(cbSize, 0)
-    NumPut("UInt", cbSize, stGTI.Ptr, 0)
-    hwnd := DllCall("GetGUIThreadInfo", "UInt", 0, "Ptr", stGTI.Ptr, "UInt") ? NumGet(stGTI.Ptr, 8 + ptrSize, "UInt") : hwnd
+; Layer trigger: func
+RCtrl::{
+  global ActiveLayer
+  ActiveLayer := "func"
+  KeyWait("RCtrl")
+  if (ActiveLayer = "func")
+    ActiveLayer := ""
+}
+
+#HotIf ActiveLayer = "func"
+SC01A::F11
+
+e::F3
+
+i::F8
+
+o::F9
+
+p::F10
+
+q::F1
+
+r::F4
+
+t::F5
+
+u::F7
+
+w::F2
+
+y::F6
+
+#HotIf
+
+HandleTapHold(triggerKey, tapKey, holdKey, timeoutMs) {
+  if KeyWait(triggerKey, "T" . (timeoutMs / 1000)) {
+    Send "{" . tapKey . "}"
+    return
   }
-  return DllCall("SendMessage", "UInt", DllCall("imm32\ImmGetDefaultIMEWnd", "UInt", hwnd), "UInt", 0x0283, "Int", 0x006, "Int", SetSts)
-}
-
-IME_GET(WinTitle := "A") {
-  hwnd := WinExist(WinTitle)
-  return DllCall("SendMessage", "UInt", DllCall("imm32\ImmGetDefaultIMEWnd", "UInt", hwnd), "UInt", 0x0283, "Int", 0x005, "Int", 0)
-}
-
-IME_OFF() {
-  IME_SET(0)
-}
-
-IME_ON() {
-  IME_SET(1)
+  Send "{" . holdKey . " down}"
+  KeyWait(triggerKey)
+  Send "{" . holdKey . " up}"
 }

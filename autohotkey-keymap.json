@@ -13,6 +13,12 @@
       "triggerKey": "muhenkan",
       "triggerMode": "hold",
       "note": "矢印操作など"
+    },
+    {
+      "name": "func",
+      "triggerKey": "rctl",
+      "triggerMode": "hold",
+      "note": "ファンクションキーなど"
     }
   ],
   "mappings": {
@@ -45,12 +51,106 @@
       "to": "muhenkan"
     },
     "0:henkan": {
-      "type": "remap",
-      "to": "ret"
+      "type": "tap-hold",
+      "tap": "ret",
+      "hold": "henkan",
+      "timeout": 200
     },
     "1:katakana": {
       "type": "remap",
       "to": "henkan"
+    },
+    "1:g": {
+      "type": "remap",
+      "to": "grv"
+    },
+    "1:f": {
+      "type": "remap",
+      "to": "esc"
+    },
+    "1:q": {
+      "type": "remap",
+      "to": "1"
+    },
+    "1:w": {
+      "type": "remap",
+      "to": "2"
+    },
+    "1:e": {
+      "type": "remap",
+      "to": "3"
+    },
+    "1:r": {
+      "type": "remap",
+      "to": "4"
+    },
+    "1:t": {
+      "type": "remap",
+      "to": "5"
+    },
+    "1:y": {
+      "type": "remap",
+      "to": "6"
+    },
+    "1:u": {
+      "type": "remap",
+      "to": "7"
+    },
+    "1:i": {
+      "type": "remap",
+      "to": "8"
+    },
+    "1:o": {
+      "type": "remap",
+      "to": "9"
+    },
+    "1:p": {
+      "type": "remap",
+      "to": "0"
+    },
+    "2:q": {
+      "type": "remap",
+      "to": "f1"
+    },
+    "2:w": {
+      "type": "remap",
+      "to": "f2"
+    },
+    "2:e": {
+      "type": "remap",
+      "to": "f3"
+    },
+    "2:r": {
+      "type": "remap",
+      "to": "f4"
+    },
+    "2:t": {
+      "type": "remap",
+      "to": "f5"
+    },
+    "2:y": {
+      "type": "remap",
+      "to": "f6"
+    },
+    "2:u": {
+      "type": "remap",
+      "to": "f7"
+    },
+    "2:i": {
+      "type": "remap",
+      "to": "f8"
+    },
+    "2:o": {
+      "type": "remap",
+      "to": "f9"
+    },
+    "2:p": {
+      "type": "remap",
+      "to": "f10"
+    },
+    "2:[": {
+      "type": "remap",
+      "to": "f11"
     }
   },
   "hotkeys": [
@@ -58,12 +158,10 @@
       "mods": [
         "ctrl"
       ],
-      "key": "]",
+      "key": "[",
       "action": {
-        "type": "ime-combo",
-        "sendKey": "esc",
-        "downMode": "off",
-        "aloneMode": "none"
+        "type": "macro",
+        "seq": "esc / muhenkan"
       }
     }
   ]
