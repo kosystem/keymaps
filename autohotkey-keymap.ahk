@@ -10,7 +10,7 @@ SC070::SC07B
 }
 
 ; Layer trigger: nav
-SC07B::{
+*SC07B::{
   global ActiveLayer
   ActiveLayer := "nav"
   KeyWait("SC07B")
@@ -60,10 +60,10 @@ y::6
 #HotIf
 
 ; Layer trigger: func
-SC079::{
+*SC079::{
   global ActiveLayer
   if KeyWait("SC079", "T" . (200 / 1000)) {
-    Send "{Enter}"
+    SendTapKeyWithModifiers("Enter")
     return
   }
   ActiveLayer := "func"
@@ -96,3 +96,16 @@ w::F2
 y::F6
 
 #HotIf
+
+SendTapKeyWithModifiers(keyName) {
+  modifiers := ""
+  if GetKeyState("Ctrl", "P")
+    modifiers .= "^"
+  if GetKeyState("Shift", "P")
+    modifiers .= "+"
+  if GetKeyState("Alt", "P")
+    modifiers .= "!"
+  if GetKeyState("LWin", "P") || GetKeyState("RWin", "P")
+    modifiers .= "#"
+  Send modifiers . "{" . keyName . "}"
+}

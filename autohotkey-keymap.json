@@ -6,18 +6,21 @@
       "name": "base",
       "triggerKey": "",
       "triggerMode": "base",
+      "tapTimeout": 200,
       "note": "常時有効"
     },
     {
       "name": "nav",
       "triggerKey": "muhenkan",
       "triggerMode": "hold",
+      "tapTimeout": 200,
       "note": "矢印操作など"
     },
     {
       "name": "func",
-      "triggerKey": "rctl",
-      "triggerMode": "hold",
+      "triggerKey": "henkan",
+      "triggerMode": "hold-tap",
+      "tapTimeout": 200,
       "note": "ファンクションキーなど"
     }
   ],
@@ -51,10 +54,8 @@
       "to": "muhenkan"
     },
     "0:henkan": {
-      "type": "tap-hold",
-      "tap": "ret",
-      "hold": "henkan",
-      "timeout": 200
+      "type": "remap",
+      "to": "ret"
     },
     "1:katakana": {
       "type": "remap",

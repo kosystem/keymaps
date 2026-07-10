@@ -1326,7 +1326,7 @@ function emitAction(trigger, action) {
     return lines.join('\n');
   }
   if (action.type === 'tap-hold') {
-    return `${trigger}::{\n  HandleTapHold(${ahkString(trigger)}, ${ahkString(getKeySend(action.tap))}, ${ahkString(getKeySend(action.hold))}, ${Number(action.timeout) || 200})\n}`;
+    return `*${trigger}::{\n  HandleTapHold(${ahkString(trigger)}, ${ahkString(getKeySend(action.tap))}, ${ahkString(getKeySend(action.hold))}, ${Number(action.timeout) || 200})\n}`;
   }
   return '';
 }
@@ -1337,7 +1337,7 @@ function canInlineLayerTapAction(action) {
 
 function emitInlineAction(action, indent) {
   if (!action) return [];
-  if (action.type === 'remap') return [`${indent}Send ${ahkString('{' + getKeySend(action.to) + '}')}`];
+  if (action.type === 'remap') return [`${indent}SendTapKeyWithModifiers(${ahkString(getKeySend(action.to))})`];
   if (action.type === 'macro') return [`${indent}Send ${ahkString(action.seq || '')}`];
   if (action.type === 'ime') return emitImeModeAction(action.mode, indent);
   return [];
@@ -1367,7 +1367,7 @@ function emitImeComboAction(trigger, action) {
 
 function generateAhk() {
   const warnings = [];
-  const usedHelpers = { ime: false, tapHold: false };
+  const usedHelpers = { ime: false, tapHold: false, tapSend: false };
   const lines = [
     '#Requires AutoHotkey v2.0',
     '#SingleInstance Force',
@@ -1408,19 +1408,21 @@ function generateAhk() {
   layers.slice(1).forEach(layer => {
     if (!layer.triggerKey) return;
     const trigger = getKeyHotkey(layer.triggerKey);
+    const triggerHotkey = (layer.triggerMode === 'hold' || layer.triggerMode === 'hold-tap') ? `*${trigger}` : trigger;
     const baseAction = mappings[mappingKey(0, layer.triggerKey)];
     lines.push(`; Layer trigger: ${layer.name}`);
     if (layer.triggerMode === 'toggle') {
-      lines.push(`${trigger}::{`);
+      lines.push(`${triggerHotkey}::{`);
       lines.push(`  global ActiveLayer`);
       lines.push(`  ActiveLayer := ActiveLayer = ${ahkString(layer.name)} ? "" : ${ahkString(layer.name)}`);
       lines.push('}');
     } else if (layer.triggerMode === 'hold-tap') {
-      lines.push(`${trigger}::{`);
+      lines.push(`${triggerHotkey}::{`);
       lines.push('  global ActiveLayer');
       lines.push(`  if KeyWait(${ahkString(trigger)}, "T" . (${Number(layer.tapTimeout) || 200} / 1000)) {`);
       if (canInlineLayerTapAction(baseAction)) {
         if (baseAction.type === 'ime') usedHelpers.ime = true;
+        if (baseAction.type === 'remap') usedHelpers.tapSend = true;
         lines.push(...emitInlineAction(baseAction, '    '));
       } else if (baseAction) {
         warnings.push(`${getKeyLabel(layer.triggerKey)} の「単押しはベース割当」は ${describeAction(baseAction)} では未対応です。remap / macro / IME を使ってください。`);
@@ -1435,7 +1437,7 @@ function generateAhk() {
       lines.push('    ActiveLayer := ""');
       lines.push('}');
     } else {
-      lines.push(`${trigger}::{`);
+      lines.push(`${triggerHotkey}::{`);
       lines.push('  global ActiveLayer');
       lines.push(`  ActiveLayer := ${ahkString(layer.name)}`);
       lines.push(`  KeyWait(${ahkString(trigger)})`);
@@ -1463,14 +1465,31 @@ function generateAhk() {
   });
 
   if (usedHelpers.tapHold) {
+    usedHelpers.tapSend = true;
     lines.push('HandleTapHold(triggerKey, tapKey, holdKey, timeoutMs) {');
     lines.push('  if KeyWait(triggerKey, "T" . (timeoutMs / 1000)) {');
-    lines.push('    Send "{" . tapKey . "}"');
+    lines.push('    SendTapKeyWithModifiers(tapKey)');
     lines.push('    return');
     lines.push('  }');
     lines.push('  Send "{" . holdKey . " down}"');
     lines.push('  KeyWait(triggerKey)');
     lines.push('  Send "{" . holdKey . " up}"');
+    lines.push('}');
+    lines.push('');
+  }
+
+  if (usedHelpers.tapSend) {
+    lines.push('SendTapKeyWithModifiers(keyName) {');
+    lines.push('  modifiers := ""');
+    lines.push('  if GetKeyState("Ctrl", "P")');
+    lines.push('    modifiers .= "^"');
+    lines.push('  if GetKeyState("Shift", "P")');
+    lines.push('    modifiers .= "+"');
+    lines.push('  if GetKeyState("Alt", "P")');
+    lines.push('    modifiers .= "!"');
+    lines.push('  if GetKeyState("LWin", "P") || GetKeyState("RWin", "P")');
+    lines.push('    modifiers .= "#"');
+    lines.push('  Send modifiers . "{" . keyName . "}"');
     lines.push('}');
     lines.push('');
   }
